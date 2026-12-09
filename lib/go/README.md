@@ -20,3 +20,4 @@ The following table lists the environment variables that can be used to influenc
 | Name | Default Value | Description |
 |------|---------------|-------------|
 | `PROTOC_VER` | `3.3.0` | The version of the protoc binary. |
+| `GO_TOOLCHAIN_VER` | `go1.26.11` | The Go toolchain used to build the protoc plugins. The generated files depend on it, so it is pinned regardless of the installed Go release. |
