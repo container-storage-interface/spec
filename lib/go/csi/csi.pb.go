@@ -12,6 +12,7 @@ import (
 	protoreflect "google.golang.org/protobuf/reflect/protoreflect"
 	protoimpl "google.golang.org/protobuf/runtime/protoimpl"
 	descriptorpb "google.golang.org/protobuf/types/descriptorpb"
+	durationpb "google.golang.org/protobuf/types/known/durationpb"
 	timestamppb "google.golang.org/protobuf/types/known/timestamppb"
 	wrapperspb "google.golang.org/protobuf/types/known/wrapperspb"
 	reflect "reflect"
@@ -309,20 +310,17 @@ const (
 	// expansion of node-published volume via NodeExpandVolume.
 	//
 	// Example 1: Given a shared filesystem volume (e.g. GlusterFs),
-	//
-	//	the Plugin may set the ONLINE volume expansion capability and
-	//	implement ControllerExpandVolume but not NodeExpandVolume.
+	//   the Plugin may set the ONLINE volume expansion capability and
+	//   implement ControllerExpandVolume but not NodeExpandVolume.
 	//
 	// Example 2: Given a block storage volume type (e.g. EBS), the
-	//
-	//	Plugin may set the ONLINE volume expansion capability and
-	//	implement both ControllerExpandVolume and NodeExpandVolume.
+	//   Plugin may set the ONLINE volume expansion capability and
+	//   implement both ControllerExpandVolume and NodeExpandVolume.
 	//
 	// Example 3: Given a Plugin that supports volume expansion only
-	//
-	//	upon a node, the Plugin may set the ONLINE volume
-	//	expansion capability and implement NodeExpandVolume but not
-	//	ControllerExpandVolume.
+	//   upon a node, the Plugin may set the ONLINE volume
+	//   expansion capability and implement NodeExpandVolume but not
+	//   ControllerExpandVolume.
 	PluginCapability_VolumeExpansion_ONLINE PluginCapability_VolumeExpansion_Type = 1
 	// OFFLINE indicates that volumes currently published and
 	// available on a node SHALL NOT be expanded via
@@ -332,11 +330,10 @@ const (
 	// the EXPAND_VOLUME node capability.
 	//
 	// Example 1: Given a block storage volume type (e.g. Azure Disk)
-	//
-	//	that does not support expansion of "node-attached" (i.e.
-	//	controller-published) volumes, the Plugin may indicate
-	//	OFFLINE volume expansion support and implement both
-	//	ControllerExpandVolume and NodeExpandVolume.
+	//   that does not support expansion of "node-attached" (i.e.
+	//   controller-published) volumes, the Plugin may indicate
+	//   OFFLINE volume expansion support and implement both
+	//   ControllerExpandVolume and NodeExpandVolume.
 	PluginCapability_VolumeExpansion_OFFLINE PluginCapability_VolumeExpansion_Type = 2
 )
 
@@ -596,6 +593,22 @@ const (
 	// such information more securely than the node plugin.
 	// The SP MUST also support PUBLISH_UNPUBLISH_VOLUME.
 	ControllerServiceCapability_RPC_GET_NODE_INFO ControllerServiceCapability_RPC_Type = 18
+	// Indicates the SP supports the EnableVolumeReplication and
+	// DisableVolumeReplication RPCs.
+	ControllerServiceCapability_RPC_ENABLE_DISABLE_VOLUME_REPLICATION ControllerServiceCapability_RPC_Type = 19
+	// Indicates the SP supports the
+	// GetReplicationDestinationInfo RPC.
+	// This enables COs to retrieve the destination volume identifier
+	// for an existing replication, for storage systems where the
+	// source and destination identifiers differ.
+	ControllerServiceCapability_RPC_GET_REPLICATION_DESTINATION_INFO ControllerServiceCapability_RPC_Type = 20
+	// Indicates the SP supports the PromoteVolume, DemoteVolume,
+	// and ResyncVolume RPCs for volume replication failover
+	// operations.
+	ControllerServiceCapability_RPC_PROMOTE_DEMOTE_RESYNC_VOLUME ControllerServiceCapability_RPC_Type = 21
+	// Indicates the SP supports the GetVolumeReplicationInfo RPC.
+	// This enables COs to query replication status for a volume.
+	ControllerServiceCapability_RPC_GET_VOLUME_REPLICATION_INFO ControllerServiceCapability_RPC_Type = 22
 )
 
 // Enum value maps for ControllerServiceCapability_RPC_Type.
@@ -619,26 +632,34 @@ var (
 		16: "GET_VOLUME_HEALTH",
 		17: "LIST_VOLUME_HEALTH",
 		18: "GET_NODE_INFO",
+		19: "ENABLE_DISABLE_VOLUME_REPLICATION",
+		20: "GET_REPLICATION_DESTINATION_INFO",
+		21: "PROMOTE_DEMOTE_RESYNC_VOLUME",
+		22: "GET_VOLUME_REPLICATION_INFO",
 	}
 	ControllerServiceCapability_RPC_Type_value = map[string]int32{
-		"UNKNOWN":                      0,
-		"CREATE_DELETE_VOLUME":         1,
-		"PUBLISH_UNPUBLISH_VOLUME":     2,
-		"LIST_VOLUMES":                 3,
-		"GET_CAPACITY":                 4,
-		"CREATE_DELETE_SNAPSHOT":       5,
-		"LIST_SNAPSHOTS":               6,
-		"CLONE_VOLUME":                 7,
-		"PUBLISH_READONLY":             8,
-		"EXPAND_VOLUME":                9,
-		"LIST_VOLUMES_PUBLISHED_NODES": 10,
-		"GET_VOLUME":                   12,
-		"SINGLE_NODE_MULTI_WRITER":     13,
-		"MODIFY_VOLUME":                14,
-		"GET_SNAPSHOT":                 15,
-		"GET_VOLUME_HEALTH":            16,
-		"LIST_VOLUME_HEALTH":           17,
-		"GET_NODE_INFO":                18,
+		"UNKNOWN":                           0,
+		"CREATE_DELETE_VOLUME":              1,
+		"PUBLISH_UNPUBLISH_VOLUME":          2,
+		"LIST_VOLUMES":                      3,
+		"GET_CAPACITY":                      4,
+		"CREATE_DELETE_SNAPSHOT":            5,
+		"LIST_SNAPSHOTS":                    6,
+		"CLONE_VOLUME":                      7,
+		"PUBLISH_READONLY":                  8,
+		"EXPAND_VOLUME":                     9,
+		"LIST_VOLUMES_PUBLISHED_NODES":      10,
+		"GET_VOLUME":                        12,
+		"SINGLE_NODE_MULTI_WRITER":          13,
+		"MODIFY_VOLUME":                     14,
+		"GET_SNAPSHOT":                      15,
+		"GET_VOLUME_HEALTH":                 16,
+		"LIST_VOLUME_HEALTH":                17,
+		"GET_NODE_INFO":                     18,
+		"ENABLE_DISABLE_VOLUME_REPLICATION": 19,
+		"GET_REPLICATION_DESTINATION_INFO":  20,
+		"PROMOTE_DEMOTE_RESYNC_VOLUME":      21,
+		"GET_VOLUME_REPLICATION_INFO":       22,
 	}
 )
 
@@ -667,6 +688,67 @@ func (x ControllerServiceCapability_RPC_Type) Number() protoreflect.EnumNumber {
 // Deprecated: Use ControllerServiceCapability_RPC_Type.Descriptor instead.
 func (ControllerServiceCapability_RPC_Type) EnumDescriptor() ([]byte, []int) {
 	return file_csi_proto_rawDescGZIP(), []int{40, 0, 0}
+}
+
+// Represents the type of replication status that can be returned
+// by a Storage Provider.
+type GetVolumeReplicationInfoResponse_ReplicationStatus int32
+
+const (
+	// UNKNOWN indicates that the SP does not know the current
+	// replication status.
+	GetVolumeReplicationInfoResponse_UNKNOWN GetVolumeReplicationInfoResponse_ReplicationStatus = 0
+	// HEALTHY indicates that the replication is working properly.
+	GetVolumeReplicationInfoResponse_HEALTHY GetVolumeReplicationInfoResponse_ReplicationStatus = 1
+	// DEGRADED indicates that the replication has stopped working
+	// and it may require user intervention.
+	GetVolumeReplicationInfoResponse_DEGRADED GetVolumeReplicationInfoResponse_ReplicationStatus = 2
+	// ERROR indicates that there is an error in replication
+	// and it may require user intervention.
+	GetVolumeReplicationInfoResponse_ERROR GetVolumeReplicationInfoResponse_ReplicationStatus = 3
+)
+
+// Enum value maps for GetVolumeReplicationInfoResponse_ReplicationStatus.
+var (
+	GetVolumeReplicationInfoResponse_ReplicationStatus_name = map[int32]string{
+		0: "UNKNOWN",
+		1: "HEALTHY",
+		2: "DEGRADED",
+		3: "ERROR",
+	}
+	GetVolumeReplicationInfoResponse_ReplicationStatus_value = map[string]int32{
+		"UNKNOWN":  0,
+		"HEALTHY":  1,
+		"DEGRADED": 2,
+		"ERROR":    3,
+	}
+)
+
+func (x GetVolumeReplicationInfoResponse_ReplicationStatus) Enum() *GetVolumeReplicationInfoResponse_ReplicationStatus {
+	p := new(GetVolumeReplicationInfoResponse_ReplicationStatus)
+	*p = x
+	return p
+}
+
+func (x GetVolumeReplicationInfoResponse_ReplicationStatus) String() string {
+	return protoimpl.X.EnumStringOf(x.Descriptor(), protoreflect.EnumNumber(x))
+}
+
+func (GetVolumeReplicationInfoResponse_ReplicationStatus) Descriptor() protoreflect.EnumDescriptor {
+	return file_csi_proto_enumTypes[8].Descriptor()
+}
+
+func (GetVolumeReplicationInfoResponse_ReplicationStatus) Type() protoreflect.EnumType {
+	return &file_csi_proto_enumTypes[8]
+}
+
+func (x GetVolumeReplicationInfoResponse_ReplicationStatus) Number() protoreflect.EnumNumber {
+	return protoreflect.EnumNumber(x)
+}
+
+// Deprecated: Use GetVolumeReplicationInfoResponse_ReplicationStatus.Descriptor instead.
+func (GetVolumeReplicationInfoResponse_ReplicationStatus) EnumDescriptor() ([]byte, []int) {
+	return file_csi_proto_rawDescGZIP(), []int{63, 0}
 }
 
 type VolumeUsage_Unit int32
@@ -702,11 +784,11 @@ func (x VolumeUsage_Unit) String() string {
 }
 
 func (VolumeUsage_Unit) Descriptor() protoreflect.EnumDescriptor {
-	return file_csi_proto_enumTypes[8].Descriptor()
+	return file_csi_proto_enumTypes[9].Descriptor()
 }
 
 func (VolumeUsage_Unit) Type() protoreflect.EnumType {
-	return &file_csi_proto_enumTypes[8]
+	return &file_csi_proto_enumTypes[9]
 }
 
 func (x VolumeUsage_Unit) Number() protoreflect.EnumNumber {
@@ -715,7 +797,7 @@ func (x VolumeUsage_Unit) Number() protoreflect.EnumNumber {
 
 // Deprecated: Use VolumeUsage_Unit.Descriptor instead.
 func (VolumeUsage_Unit) EnumDescriptor() ([]byte, []int) {
-	return file_csi_proto_rawDescGZIP(), []int{62, 0}
+	return file_csi_proto_rawDescGZIP(), []int{76, 0}
 }
 
 type NodeServiceCapability_RPC_Type int32
@@ -797,11 +879,11 @@ func (x NodeServiceCapability_RPC_Type) String() string {
 }
 
 func (NodeServiceCapability_RPC_Type) Descriptor() protoreflect.EnumDescriptor {
-	return file_csi_proto_enumTypes[9].Descriptor()
+	return file_csi_proto_enumTypes[10].Descriptor()
 }
 
 func (NodeServiceCapability_RPC_Type) Type() protoreflect.EnumType {
-	return &file_csi_proto_enumTypes[9]
+	return &file_csi_proto_enumTypes[10]
 }
 
 func (x NodeServiceCapability_RPC_Type) Number() protoreflect.EnumNumber {
@@ -810,7 +892,7 @@ func (x NodeServiceCapability_RPC_Type) Number() protoreflect.EnumNumber {
 
 // Deprecated: Use NodeServiceCapability_RPC_Type.Descriptor instead.
 func (NodeServiceCapability_RPC_Type) EnumDescriptor() ([]byte, []int) {
-	return file_csi_proto_rawDescGZIP(), []int{69, 0, 0}
+	return file_csi_proto_rawDescGZIP(), []int{83, 0, 0}
 }
 
 type GroupControllerServiceCapability_RPC_Type int32
@@ -846,11 +928,11 @@ func (x GroupControllerServiceCapability_RPC_Type) String() string {
 }
 
 func (GroupControllerServiceCapability_RPC_Type) Descriptor() protoreflect.EnumDescriptor {
-	return file_csi_proto_enumTypes[10].Descriptor()
+	return file_csi_proto_enumTypes[11].Descriptor()
 }
 
 func (GroupControllerServiceCapability_RPC_Type) Type() protoreflect.EnumType {
-	return &file_csi_proto_enumTypes[10]
+	return &file_csi_proto_enumTypes[11]
 }
 
 func (x GroupControllerServiceCapability_RPC_Type) Number() protoreflect.EnumNumber {
@@ -859,7 +941,7 @@ func (x GroupControllerServiceCapability_RPC_Type) Number() protoreflect.EnumNum
 
 // Deprecated: Use GroupControllerServiceCapability_RPC_Type.Descriptor instead.
 func (GroupControllerServiceCapability_RPC_Type) EnumDescriptor() ([]byte, []int) {
-	return file_csi_proto_rawDescGZIP(), []int{76, 0, 0}
+	return file_csi_proto_rawDescGZIP(), []int{90, 0, 0}
 }
 
 type GetPluginInfoRequest struct {
@@ -1176,16 +1258,16 @@ type ProbeResponse struct {
 	// and it is important for a CO to distinguish between the following
 	// cases:
 	//
-	//  1. The plugin is in an unhealthy state and MAY need restarting. In
-	//     this case a gRPC error code SHALL be returned.
-	//  2. The plugin is still initializing, but is otherwise perfectly
-	//     healthy. In this case a successful response SHALL be returned
-	//     with a readiness value of `false`. Calls to the plugin's
-	//     Controller and/or Node services MAY fail due to an incomplete
-	//     initialization state.
-	//  3. The plugin has finished initializing and is ready to service
-	//     calls to its Controller and/or Node services. A successful
-	//     response is returned with a readiness value of `true`.
+	// 1) The plugin is in an unhealthy state and MAY need restarting. In
+	//    this case a gRPC error code SHALL be returned.
+	// 2) The plugin is still initializing, but is otherwise perfectly
+	//    healthy. In this case a successful response SHALL be returned
+	//    with a readiness value of `false`. Calls to the plugin's
+	//    Controller and/or Node services MAY fail due to an incomplete
+	//    initialization state.
+	// 3) The plugin has finished initializing and is ready to service
+	//    calls to its Controller and/or Node services. A successful
+	//    response is returned with a readiness value of `true`.
 	//
 	// This field is OPTIONAL. If not present, the caller SHALL assume
 	// that the plugin is in a ready state and is accepting calls to its
@@ -1237,27 +1319,26 @@ type CreateVolumeRequest struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// The suggested name for the storage space. This field is REQUIRED.
 	// It serves two purposes:
-	//  1. Idempotency - This name is generated by the CO to achieve
-	//     idempotency.  The Plugin SHOULD ensure that multiple
-	//     `CreateVolume` calls for the same name do not result in more
-	//     than one piece of storage provisioned corresponding to that
-	//     name. If a Plugin is unable to enforce idempotency, the CO's
-	//     error recovery logic could result in multiple (unused) volumes
-	//     being provisioned.
-	//     In the case of error, the CO MUST handle the gRPC error codes
-	//     per the recovery behavior defined in the "CreateVolume Errors"
-	//     section below.
-	//     The CO is responsible for cleaning up volumes it provisioned
-	//     that it no longer needs. If the CO is uncertain whether a volume
-	//     was provisioned or not when a `CreateVolume` call fails, the CO
-	//     MAY call `CreateVolume` again, with the same name, to ensure the
-	//     volume exists and to retrieve the volume's `volume_id` (unless
-	//     otherwise prohibited by "CreateVolume Errors").
-	//  2. Suggested name - Some storage systems allow callers to specify
-	//     an identifier by which to refer to the newly provisioned
-	//     storage. If a storage system supports this, it can optionally
-	//     use this name as the identifier for the new volume.
-	//
+	// 1) Idempotency - This name is generated by the CO to achieve
+	//    idempotency.  The Plugin SHOULD ensure that multiple
+	//    `CreateVolume` calls for the same name do not result in more
+	//    than one piece of storage provisioned corresponding to that
+	//    name. If a Plugin is unable to enforce idempotency, the CO's
+	//    error recovery logic could result in multiple (unused) volumes
+	//    being provisioned.
+	//    In the case of error, the CO MUST handle the gRPC error codes
+	//    per the recovery behavior defined in the "CreateVolume Errors"
+	//    section below.
+	//    The CO is responsible for cleaning up volumes it provisioned
+	//    that it no longer needs. If the CO is uncertain whether a volume
+	//    was provisioned or not when a `CreateVolume` call fails, the CO
+	//    MAY call `CreateVolume` again, with the same name, to ensure the
+	//    volume exists and to retrieve the volume's `volume_id` (unless
+	//    otherwise prohibited by "CreateVolume Errors").
+	// 2) Suggested name - Some storage systems allow callers to specify
+	//    an identifier by which to refer to the newly provisioned
+	//    storage. If a storage system supports this, it can optionally
+	//    use this name as the identifier for the new volume.
 	// Any Unicode string that conforms to the length limit is allowed
 	// except those containing the following banned characters:
 	// U+0000-U+0008, U+000B, U+000C, U+000E-U+001F, U+007F-U+009F.
@@ -1744,18 +1825,14 @@ type Volume struct {
 	// node.
 	//
 	// Example 1:
-	//
-	//	accessible_topology = {"region": "R1", "zone": "Z2"}
-	//
+	//   accessible_topology = {"region": "R1", "zone": "Z2"}
 	// Indicates a volume accessible only from the "region" "R1" and the
 	// "zone" "Z2".
 	//
 	// Example 2:
-	//
-	//	accessible_topology =
-	//	  {"region": "R1", "zone": "Z2"},
-	//	  {"region": "R1", "zone": "Z3"}
-	//
+	//   accessible_topology =
+	//     {"region": "R1", "zone": "Z2"},
+	//     {"region": "R1", "zone": "Z3"}
 	// Indicates a volume accessible from both "zone" "Z2" and "zone" "Z3"
 	// in the "region" "R1".
 	AccessibleTopology []*Topology `protobuf:"bytes,5,rep,name=accessible_topology,json=accessibleTopology,proto3" json:"accessible_topology,omitempty"`
@@ -1839,27 +1916,21 @@ type TopologyRequirement struct {
 	// accessible from at least one of the requisite topologies.
 	//
 	// Given
-	//
-	//	x = number of topologies provisioned volume is accessible from
-	//	n = number of requisite topologies
-	//
+	//   x = number of topologies provisioned volume is accessible from
+	//   n = number of requisite topologies
 	// The CO MUST ensure n >= 1. The SP MUST ensure x >= 1
 	// If x==n, then the SP MUST make the provisioned volume available to
 	// all topologies from the list of requisite topologies. If it is
 	// unable to do so, the SP MUST fail the CreateVolume call.
 	// For example, if a volume should be accessible from a single zone,
 	// and requisite =
-	//
-	//	{"region": "R1", "zone": "Z2"}
-	//
+	//   {"region": "R1", "zone": "Z2"}
 	// then the provisioned volume MUST be accessible from the "region"
 	// "R1" and the "zone" "Z2".
 	// Similarly, if a volume should be accessible from two zones, and
 	// requisite =
-	//
-	//	{"region": "R1", "zone": "Z2"},
-	//	{"region": "R1", "zone": "Z3"}
-	//
+	//   {"region": "R1", "zone": "Z2"},
+	//   {"region": "R1", "zone": "Z3"}
 	// then the provisioned volume MUST be accessible from the "region"
 	// "R1" and both "zone" "Z2" and "zone" "Z3".
 	//
@@ -1868,23 +1939,18 @@ type TopologyRequirement struct {
 	// the CreateVolume call.
 	// For example, if a volume should be accessible from a single zone,
 	// and requisite =
-	//
-	//	{"region": "R1", "zone": "Z2"},
-	//	{"region": "R1", "zone": "Z3"}
-	//
+	//   {"region": "R1", "zone": "Z2"},
+	//   {"region": "R1", "zone": "Z3"}
 	// then the SP may choose to make the provisioned volume available in
 	// either the "zone" "Z2" or the "zone" "Z3" in the "region" "R1".
 	// Similarly, if a volume should be accessible from two zones, and
 	// requisite =
-	//
-	//	{"region": "R1", "zone": "Z2"},
-	//	{"region": "R1", "zone": "Z3"},
-	//	{"region": "R1", "zone": "Z4"}
-	//
+	//   {"region": "R1", "zone": "Z2"},
+	//   {"region": "R1", "zone": "Z3"},
+	//   {"region": "R1", "zone": "Z4"}
 	// then the provisioned volume MUST be accessible from any combination
 	// of two unique topologies: e.g. "R1/Z2" and "R1/Z3", or "R1/Z2" and
-	//
-	//	"R1/Z4", or "R1/Z3" and "R1/Z4".
+	//  "R1/Z4", or "R1/Z3" and "R1/Z4".
 	//
 	// If x>n, then the SP MUST make the provisioned volume available from
 	// all topologies from the list of requisite topologies and MAY choose
@@ -1893,9 +1959,7 @@ type TopologyRequirement struct {
 	// CreateVolume call.
 	// For example, if a volume should be accessible from two zones, and
 	// requisite =
-	//
-	//	{"region": "R1", "zone": "Z2"}
-	//
+	//   {"region": "R1", "zone": "Z2"}
 	// then the provisioned volume MUST be accessible from the "region"
 	// "R1" and the "zone" "Z2" and the SP may select the second zone
 	// independently, e.g. "R1/Z4".
@@ -1924,14 +1988,10 @@ type TopologyRequirement struct {
 	// Example 1:
 	// Given a volume should be accessible from a single zone, and
 	// requisite =
-	//
-	//	{"region": "R1", "zone": "Z2"},
-	//	{"region": "R1", "zone": "Z3"}
-	//
+	//   {"region": "R1", "zone": "Z2"},
+	//   {"region": "R1", "zone": "Z3"}
 	// preferred =
-	//
-	//	{"region": "R1", "zone": "Z3"}
-	//
+	//   {"region": "R1", "zone": "Z3"}
 	// then the SP SHOULD first attempt to make the provisioned volume
 	// available from "zone" "Z3" in the "region" "R1" and fall back to
 	// "zone" "Z2" in the "region" "R1" if that is not possible.
@@ -1939,17 +1999,13 @@ type TopologyRequirement struct {
 	// Example 2:
 	// Given a volume should be accessible from a single zone, and
 	// requisite =
-	//
-	//	{"region": "R1", "zone": "Z2"},
-	//	{"region": "R1", "zone": "Z3"},
-	//	{"region": "R1", "zone": "Z4"},
-	//	{"region": "R1", "zone": "Z5"}
-	//
+	//   {"region": "R1", "zone": "Z2"},
+	//   {"region": "R1", "zone": "Z3"},
+	//   {"region": "R1", "zone": "Z4"},
+	//   {"region": "R1", "zone": "Z5"}
 	// preferred =
-	//
-	//	{"region": "R1", "zone": "Z4"},
-	//	{"region": "R1", "zone": "Z2"}
-	//
+	//   {"region": "R1", "zone": "Z4"},
+	//   {"region": "R1", "zone": "Z2"}
 	// then the SP SHOULD first attempt to make the provisioned volume
 	// accessible from "zone" "Z4" in the "region" "R1" and fall back to
 	// "zone" "Z2" in the "region" "R1" if that is not possible. If that
@@ -1962,17 +2018,13 @@ type TopologyRequirement struct {
 	// the volume is accessible from two zones, aka synchronously
 	// replicated), and
 	// requisite =
-	//
-	//	{"region": "R1", "zone": "Z2"},
-	//	{"region": "R1", "zone": "Z3"},
-	//	{"region": "R1", "zone": "Z4"},
-	//	{"region": "R1", "zone": "Z5"}
-	//
+	//   {"region": "R1", "zone": "Z2"},
+	//   {"region": "R1", "zone": "Z3"},
+	//   {"region": "R1", "zone": "Z4"},
+	//   {"region": "R1", "zone": "Z5"}
 	// preferred =
-	//
-	//	{"region": "R1", "zone": "Z5"},
-	//	{"region": "R1", "zone": "Z3"}
-	//
+	//   {"region": "R1", "zone": "Z5"},
+	//   {"region": "R1", "zone": "Z3"}
 	// then the SP SHOULD first attempt to make the provisioned volume
 	// accessible from the combination of the two "zones" "Z5" and "Z3" in
 	// the "region" "R1". If that's not possible, it should fall back to
@@ -2918,15 +2970,15 @@ type VolumeHealth struct {
 	// observability purposes.
 	//
 	// For example:
-	//   - CSI spec v1.12.3
-	//     A Plugin reports an adverse health condition as DEGRADED.
-	//   - CSI spec v1.12.5
-	//     A new VolumeHealthErrorType value MULTIPATH_LOSS is introduced.
-	//     The Plugin upgrades and now reports [DEGRADED, MULTIPATH_LOSS]
-	//     for this volume. An older CO that does not recognize
-	//     MULTIPATH_LOSS still acts on DEGRADED as before and surfaces
-	//     the unknown value for observability without taking automated
-	//     action on it.
+	// - CSI spec v1.12.3
+	//   A Plugin reports an adverse health condition as DEGRADED.
+	// - CSI spec v1.12.5
+	//   A new VolumeHealthErrorType value MULTIPATH_LOSS is introduced.
+	//   The Plugin upgrades and now reports [DEGRADED, MULTIPATH_LOSS]
+	//   for this volume. An older CO that does not recognize
+	//   MULTIPATH_LOSS still acts on DEGRADED as before and surfaces
+	//   the unknown value for observability without taking automated
+	//   action on it.
 	//
 	// This field is OPTIONAL.
 	HealthStatuses []*VolumeHealth_VolumeHealthEntry `protobuf:"bytes,2,rep,name=health_statuses,json=healthStatuses,proto3" json:"health_statuses,omitempty"`
@@ -3360,10 +3412,8 @@ type ControllerGetNodeInfoResponse struct {
 	// no topological constraints declared for V.
 	//
 	// Example 1:
-	//
-	//	accessible_topology =
-	//	  {"region": "R1", "zone": "Z2"}
-	//
+	//   accessible_topology =
+	//     {"region": "R1", "zone": "Z2"}
 	// Indicates the node exists within the "region" "R1" and the "zone"
 	// "Z2".
 	AccessibleTopology *Topology `protobuf:"bytes,2,opt,name=accessible_topology,json=accessibleTopology,proto3" json:"accessible_topology,omitempty"`
@@ -3772,12 +3822,12 @@ type CreateSnapshotRequest struct {
 	// This field is OPTIONAL. The Plugin is responsible for parsing and
 	// validating these parameters. COs will treat these as opaque.
 	// Use cases for opaque parameters:
-	//   - Specify a policy to automatically clean up the snapshot.
-	//   - Specify an expiration date for the snapshot.
-	//   - Specify whether the snapshot is readonly or read/write.
-	//   - Specify if the snapshot should be replicated to some place.
-	//   - Specify primary or secondary for replication systems that
-	//     support snapshotting only on primary.
+	// - Specify a policy to automatically clean up the snapshot.
+	// - Specify an expiration date for the snapshot.
+	// - Specify whether the snapshot is readonly or read/write.
+	// - Specify if the snapshot should be replicated to some place.
+	// - Specify primary or secondary for replication systems that
+	//   support snapshotting only on primary.
 	Parameters map[string]string `protobuf:"bytes,4,rep,name=parameters,proto3" json:"parameters,omitempty" protobuf_key:"bytes,1,opt,name=key" protobuf_val:"bytes,2,opt,name=value"`
 	// Specifies where (regions, zones, racks, etc.) the provisioned
 	// snapshot MUST be usable from. A snapshot is usable from a location
@@ -4542,6 +4592,875 @@ func (x *ControllerExpandVolumeResponse) GetNodeExpansionRequired() bool {
 	return false
 }
 
+// EnableVolumeReplicationRequest holds the required information
+// to enable replication on a volume.
+type EnableVolumeReplicationRequest struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// The ID of the volume for which replication should be enabled.
+	// This field is REQUIRED.
+	VolumeId string `protobuf:"bytes,1,opt,name=volume_id,json=volumeId,proto3" json:"volume_id,omitempty"`
+	// Plugin specific parameters passed in as opaque key-value pairs.
+	// This field is OPTIONAL.
+	Parameters map[string]string `protobuf:"bytes,2,rep,name=parameters,proto3" json:"parameters,omitempty" protobuf_key:"bytes,1,opt,name=key" protobuf_val:"bytes,2,opt,name=value"`
+	// Secrets required by the plugin to complete the request.
+	// This field is OPTIONAL.
+	Secrets map[string]string `protobuf:"bytes,3,rep,name=secrets,proto3" json:"secrets,omitempty" protobuf_key:"bytes,1,opt,name=key" protobuf_val:"bytes,2,opt,name=value"`
+	// The ID of the destination volume that the volume is replicated
+	// to. This field is only used when the destination volume was
+	// pre-created, and is ignored otherwise.
+	// This field is OPTIONAL.
+	DestinationVolumeId string `protobuf:"bytes,4,opt,name=destination_volume_id,json=destinationVolumeId,proto3" json:"destination_volume_id,omitempty"`
+	unknownFields       protoimpl.UnknownFields
+	sizeCache           protoimpl.SizeCache
+}
+
+func (x *EnableVolumeReplicationRequest) Reset() {
+	*x = EnableVolumeReplicationRequest{}
+	mi := &file_csi_proto_msgTypes[52]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *EnableVolumeReplicationRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*EnableVolumeReplicationRequest) ProtoMessage() {}
+
+func (x *EnableVolumeReplicationRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_csi_proto_msgTypes[52]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use EnableVolumeReplicationRequest.ProtoReflect.Descriptor instead.
+func (*EnableVolumeReplicationRequest) Descriptor() ([]byte, []int) {
+	return file_csi_proto_rawDescGZIP(), []int{52}
+}
+
+func (x *EnableVolumeReplicationRequest) GetVolumeId() string {
+	if x != nil {
+		return x.VolumeId
+	}
+	return ""
+}
+
+func (x *EnableVolumeReplicationRequest) GetParameters() map[string]string {
+	if x != nil {
+		return x.Parameters
+	}
+	return nil
+}
+
+func (x *EnableVolumeReplicationRequest) GetSecrets() map[string]string {
+	if x != nil {
+		return x.Secrets
+	}
+	return nil
+}
+
+func (x *EnableVolumeReplicationRequest) GetDestinationVolumeId() string {
+	if x != nil {
+		return x.DestinationVolumeId
+	}
+	return ""
+}
+
+// EnableVolumeReplicationResponse holds the information to send when
+// replication is successfully enabled on a volume.
+type EnableVolumeReplicationResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *EnableVolumeReplicationResponse) Reset() {
+	*x = EnableVolumeReplicationResponse{}
+	mi := &file_csi_proto_msgTypes[53]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *EnableVolumeReplicationResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*EnableVolumeReplicationResponse) ProtoMessage() {}
+
+func (x *EnableVolumeReplicationResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_csi_proto_msgTypes[53]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use EnableVolumeReplicationResponse.ProtoReflect.Descriptor instead.
+func (*EnableVolumeReplicationResponse) Descriptor() ([]byte, []int) {
+	return file_csi_proto_rawDescGZIP(), []int{53}
+}
+
+// DisableVolumeReplicationRequest holds the required information
+// to disable replication on a volume.
+type DisableVolumeReplicationRequest struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// The ID of the volume for which replication should be disabled.
+	// This field is REQUIRED.
+	VolumeId string `protobuf:"bytes,1,opt,name=volume_id,json=volumeId,proto3" json:"volume_id,omitempty"`
+	// Plugin specific parameters passed in as opaque key-value pairs.
+	// This field is OPTIONAL.
+	Parameters map[string]string `protobuf:"bytes,2,rep,name=parameters,proto3" json:"parameters,omitempty" protobuf_key:"bytes,1,opt,name=key" protobuf_val:"bytes,2,opt,name=value"`
+	// Secrets required by the plugin to complete the request.
+	// This field is OPTIONAL.
+	Secrets map[string]string `protobuf:"bytes,3,rep,name=secrets,proto3" json:"secrets,omitempty" protobuf_key:"bytes,1,opt,name=key" protobuf_val:"bytes,2,opt,name=value"`
+	// The ID of the destination volume that the volume is replicated
+	// to. This field is only used when the destination volume was
+	// pre-created, and is ignored otherwise.
+	// This field is OPTIONAL.
+	DestinationVolumeId string `protobuf:"bytes,4,opt,name=destination_volume_id,json=destinationVolumeId,proto3" json:"destination_volume_id,omitempty"`
+	unknownFields       protoimpl.UnknownFields
+	sizeCache           protoimpl.SizeCache
+}
+
+func (x *DisableVolumeReplicationRequest) Reset() {
+	*x = DisableVolumeReplicationRequest{}
+	mi := &file_csi_proto_msgTypes[54]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *DisableVolumeReplicationRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*DisableVolumeReplicationRequest) ProtoMessage() {}
+
+func (x *DisableVolumeReplicationRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_csi_proto_msgTypes[54]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use DisableVolumeReplicationRequest.ProtoReflect.Descriptor instead.
+func (*DisableVolumeReplicationRequest) Descriptor() ([]byte, []int) {
+	return file_csi_proto_rawDescGZIP(), []int{54}
+}
+
+func (x *DisableVolumeReplicationRequest) GetVolumeId() string {
+	if x != nil {
+		return x.VolumeId
+	}
+	return ""
+}
+
+func (x *DisableVolumeReplicationRequest) GetParameters() map[string]string {
+	if x != nil {
+		return x.Parameters
+	}
+	return nil
+}
+
+func (x *DisableVolumeReplicationRequest) GetSecrets() map[string]string {
+	if x != nil {
+		return x.Secrets
+	}
+	return nil
+}
+
+func (x *DisableVolumeReplicationRequest) GetDestinationVolumeId() string {
+	if x != nil {
+		return x.DestinationVolumeId
+	}
+	return ""
+}
+
+// DisableVolumeReplicationResponse holds the information to send when
+// replication is successfully disabled on a volume.
+type DisableVolumeReplicationResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *DisableVolumeReplicationResponse) Reset() {
+	*x = DisableVolumeReplicationResponse{}
+	mi := &file_csi_proto_msgTypes[55]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *DisableVolumeReplicationResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*DisableVolumeReplicationResponse) ProtoMessage() {}
+
+func (x *DisableVolumeReplicationResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_csi_proto_msgTypes[55]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use DisableVolumeReplicationResponse.ProtoReflect.Descriptor instead.
+func (*DisableVolumeReplicationResponse) Descriptor() ([]byte, []int) {
+	return file_csi_proto_rawDescGZIP(), []int{55}
+}
+
+// PromoteVolumeRequest holds the required information to promote
+// a volume as primary on the local cluster.
+type PromoteVolumeRequest struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// The ID of the volume to promote.
+	// This field is REQUIRED.
+	VolumeId string `protobuf:"bytes,1,opt,name=volume_id,json=volumeId,proto3" json:"volume_id,omitempty"`
+	// Plugin specific parameters passed in as opaque key-value pairs.
+	// This field is OPTIONAL.
+	Parameters map[string]string `protobuf:"bytes,2,rep,name=parameters,proto3" json:"parameters,omitempty" protobuf_key:"bytes,1,opt,name=key" protobuf_val:"bytes,2,opt,name=value"`
+	// Secrets required by the plugin to complete the request.
+	// This field is OPTIONAL.
+	Secrets map[string]string `protobuf:"bytes,3,rep,name=secrets,proto3" json:"secrets,omitempty" protobuf_key:"bytes,1,opt,name=key" protobuf_val:"bytes,2,opt,name=value"`
+	// This field is OPTIONAL.
+	// Default value is false. Set to true to force promotion.
+	Force         bool `protobuf:"varint,4,opt,name=force,proto3" json:"force,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *PromoteVolumeRequest) Reset() {
+	*x = PromoteVolumeRequest{}
+	mi := &file_csi_proto_msgTypes[56]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *PromoteVolumeRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*PromoteVolumeRequest) ProtoMessage() {}
+
+func (x *PromoteVolumeRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_csi_proto_msgTypes[56]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use PromoteVolumeRequest.ProtoReflect.Descriptor instead.
+func (*PromoteVolumeRequest) Descriptor() ([]byte, []int) {
+	return file_csi_proto_rawDescGZIP(), []int{56}
+}
+
+func (x *PromoteVolumeRequest) GetVolumeId() string {
+	if x != nil {
+		return x.VolumeId
+	}
+	return ""
+}
+
+func (x *PromoteVolumeRequest) GetParameters() map[string]string {
+	if x != nil {
+		return x.Parameters
+	}
+	return nil
+}
+
+func (x *PromoteVolumeRequest) GetSecrets() map[string]string {
+	if x != nil {
+		return x.Secrets
+	}
+	return nil
+}
+
+func (x *PromoteVolumeRequest) GetForce() bool {
+	if x != nil {
+		return x.Force
+	}
+	return false
+}
+
+// PromoteVolumeResponse holds the information to send when
+// a volume is successfully promoted.
+type PromoteVolumeResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *PromoteVolumeResponse) Reset() {
+	*x = PromoteVolumeResponse{}
+	mi := &file_csi_proto_msgTypes[57]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *PromoteVolumeResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*PromoteVolumeResponse) ProtoMessage() {}
+
+func (x *PromoteVolumeResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_csi_proto_msgTypes[57]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use PromoteVolumeResponse.ProtoReflect.Descriptor instead.
+func (*PromoteVolumeResponse) Descriptor() ([]byte, []int) {
+	return file_csi_proto_rawDescGZIP(), []int{57}
+}
+
+// DemoteVolumeRequest holds the required information to demote
+// a volume on the local cluster.
+type DemoteVolumeRequest struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// The ID of the volume to demote.
+	// This field is REQUIRED.
+	VolumeId string `protobuf:"bytes,1,opt,name=volume_id,json=volumeId,proto3" json:"volume_id,omitempty"`
+	// Plugin specific parameters passed in as opaque key-value pairs.
+	// This field is OPTIONAL.
+	Parameters map[string]string `protobuf:"bytes,2,rep,name=parameters,proto3" json:"parameters,omitempty" protobuf_key:"bytes,1,opt,name=key" protobuf_val:"bytes,2,opt,name=value"`
+	// Secrets required by the plugin to complete the request.
+	// This field is OPTIONAL.
+	Secrets map[string]string `protobuf:"bytes,3,rep,name=secrets,proto3" json:"secrets,omitempty" protobuf_key:"bytes,1,opt,name=key" protobuf_val:"bytes,2,opt,name=value"`
+	// This field is OPTIONAL.
+	// Default value is false. Set to true to force demotion.
+	Force         bool `protobuf:"varint,4,opt,name=force,proto3" json:"force,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *DemoteVolumeRequest) Reset() {
+	*x = DemoteVolumeRequest{}
+	mi := &file_csi_proto_msgTypes[58]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *DemoteVolumeRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*DemoteVolumeRequest) ProtoMessage() {}
+
+func (x *DemoteVolumeRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_csi_proto_msgTypes[58]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use DemoteVolumeRequest.ProtoReflect.Descriptor instead.
+func (*DemoteVolumeRequest) Descriptor() ([]byte, []int) {
+	return file_csi_proto_rawDescGZIP(), []int{58}
+}
+
+func (x *DemoteVolumeRequest) GetVolumeId() string {
+	if x != nil {
+		return x.VolumeId
+	}
+	return ""
+}
+
+func (x *DemoteVolumeRequest) GetParameters() map[string]string {
+	if x != nil {
+		return x.Parameters
+	}
+	return nil
+}
+
+func (x *DemoteVolumeRequest) GetSecrets() map[string]string {
+	if x != nil {
+		return x.Secrets
+	}
+	return nil
+}
+
+func (x *DemoteVolumeRequest) GetForce() bool {
+	if x != nil {
+		return x.Force
+	}
+	return false
+}
+
+// DemoteVolumeResponse holds the information to send when
+// a volume is successfully demoted.
+type DemoteVolumeResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *DemoteVolumeResponse) Reset() {
+	*x = DemoteVolumeResponse{}
+	mi := &file_csi_proto_msgTypes[59]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *DemoteVolumeResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*DemoteVolumeResponse) ProtoMessage() {}
+
+func (x *DemoteVolumeResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_csi_proto_msgTypes[59]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use DemoteVolumeResponse.ProtoReflect.Descriptor instead.
+func (*DemoteVolumeResponse) Descriptor() ([]byte, []int) {
+	return file_csi_proto_rawDescGZIP(), []int{59}
+}
+
+// ResyncVolumeRequest holds the required information to resync
+// a volume.
+type ResyncVolumeRequest struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// The ID of the volume to resync.
+	// This field is REQUIRED.
+	VolumeId string `protobuf:"bytes,1,opt,name=volume_id,json=volumeId,proto3" json:"volume_id,omitempty"`
+	// Plugin specific parameters passed in as opaque key-value pairs.
+	// This field is OPTIONAL.
+	Parameters map[string]string `protobuf:"bytes,2,rep,name=parameters,proto3" json:"parameters,omitempty" protobuf_key:"bytes,1,opt,name=key" protobuf_val:"bytes,2,opt,name=value"`
+	// Secrets required by the plugin to complete the request.
+	// This field is OPTIONAL.
+	Secrets map[string]string `protobuf:"bytes,3,rep,name=secrets,proto3" json:"secrets,omitempty" protobuf_key:"bytes,1,opt,name=key" protobuf_val:"bytes,2,opt,name=value"`
+	// The ID of the destination volume that the volume is replicated
+	// to. This field is only used when the destination volume was
+	// pre-created, and is ignored otherwise.
+	// This field is OPTIONAL.
+	DestinationVolumeId string `protobuf:"bytes,4,opt,name=destination_volume_id,json=destinationVolumeId,proto3" json:"destination_volume_id,omitempty"`
+	// This field is OPTIONAL.
+	// Default value is false. Set to true to force resync.
+	Force         bool `protobuf:"varint,5,opt,name=force,proto3" json:"force,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ResyncVolumeRequest) Reset() {
+	*x = ResyncVolumeRequest{}
+	mi := &file_csi_proto_msgTypes[60]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ResyncVolumeRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ResyncVolumeRequest) ProtoMessage() {}
+
+func (x *ResyncVolumeRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_csi_proto_msgTypes[60]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ResyncVolumeRequest.ProtoReflect.Descriptor instead.
+func (*ResyncVolumeRequest) Descriptor() ([]byte, []int) {
+	return file_csi_proto_rawDescGZIP(), []int{60}
+}
+
+func (x *ResyncVolumeRequest) GetVolumeId() string {
+	if x != nil {
+		return x.VolumeId
+	}
+	return ""
+}
+
+func (x *ResyncVolumeRequest) GetParameters() map[string]string {
+	if x != nil {
+		return x.Parameters
+	}
+	return nil
+}
+
+func (x *ResyncVolumeRequest) GetSecrets() map[string]string {
+	if x != nil {
+		return x.Secrets
+	}
+	return nil
+}
+
+func (x *ResyncVolumeRequest) GetDestinationVolumeId() string {
+	if x != nil {
+		return x.DestinationVolumeId
+	}
+	return ""
+}
+
+func (x *ResyncVolumeRequest) GetForce() bool {
+	if x != nil {
+		return x.Force
+	}
+	return false
+}
+
+// ResyncVolumeResponse holds the information to send when
+// a volume is successfully resynced.
+type ResyncVolumeResponse struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Indicates that the volume is ready to use.
+	// The default value is false.
+	// This field is REQUIRED.
+	Ready         bool `protobuf:"varint,1,opt,name=ready,proto3" json:"ready,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ResyncVolumeResponse) Reset() {
+	*x = ResyncVolumeResponse{}
+	mi := &file_csi_proto_msgTypes[61]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ResyncVolumeResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ResyncVolumeResponse) ProtoMessage() {}
+
+func (x *ResyncVolumeResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_csi_proto_msgTypes[61]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ResyncVolumeResponse.ProtoReflect.Descriptor instead.
+func (*ResyncVolumeResponse) Descriptor() ([]byte, []int) {
+	return file_csi_proto_rawDescGZIP(), []int{61}
+}
+
+func (x *ResyncVolumeResponse) GetReady() bool {
+	if x != nil {
+		return x.Ready
+	}
+	return false
+}
+
+// GetVolumeReplicationInfoRequest holds the required information to get
+// the volume replication information.
+type GetVolumeReplicationInfoRequest struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// The ID of the volume for which replication information is
+	// requested.
+	// This field is REQUIRED.
+	VolumeId string `protobuf:"bytes,1,opt,name=volume_id,json=volumeId,proto3" json:"volume_id,omitempty"`
+	// Secrets required by the plugin to complete the request.
+	// This field is OPTIONAL.
+	Secrets       map[string]string `protobuf:"bytes,2,rep,name=secrets,proto3" json:"secrets,omitempty" protobuf_key:"bytes,1,opt,name=key" protobuf_val:"bytes,2,opt,name=value"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *GetVolumeReplicationInfoRequest) Reset() {
+	*x = GetVolumeReplicationInfoRequest{}
+	mi := &file_csi_proto_msgTypes[62]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GetVolumeReplicationInfoRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GetVolumeReplicationInfoRequest) ProtoMessage() {}
+
+func (x *GetVolumeReplicationInfoRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_csi_proto_msgTypes[62]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GetVolumeReplicationInfoRequest.ProtoReflect.Descriptor instead.
+func (*GetVolumeReplicationInfoRequest) Descriptor() ([]byte, []int) {
+	return file_csi_proto_rawDescGZIP(), []int{62}
+}
+
+func (x *GetVolumeReplicationInfoRequest) GetVolumeId() string {
+	if x != nil {
+		return x.VolumeId
+	}
+	return ""
+}
+
+func (x *GetVolumeReplicationInfoRequest) GetSecrets() map[string]string {
+	if x != nil {
+		return x.Secrets
+	}
+	return nil
+}
+
+// GetVolumeReplicationInfoResponse holds the volume replication
+// information.
+type GetVolumeReplicationInfoResponse struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Holds the last sync time.
+	// This field is REQUIRED.
+	LastSyncTime *timestamppb.Timestamp `protobuf:"bytes,1,opt,name=last_sync_time,json=lastSyncTime,proto3" json:"last_sync_time,omitempty"`
+	// Holds the last sync duration.
+	// last_sync_duration states the time taken to execute the last
+	// sync operation.
+	// This field is OPTIONAL.
+	LastSyncDuration *durationpb.Duration `protobuf:"bytes,2,opt,name=last_sync_duration,json=lastSyncDuration,proto3" json:"last_sync_duration,omitempty"`
+	// Holds the last sync bytes.
+	// Represents number of bytes transferred with the last
+	// synchronization.
+	// This field is OPTIONAL.
+	// The value of this field MUST NOT be negative.
+	LastSyncBytes int64 `protobuf:"varint,3,opt,name=last_sync_bytes,json=lastSyncBytes,proto3" json:"last_sync_bytes,omitempty"`
+	// Represents the current replication status as reported by
+	// the backend storage system.
+	// This field is REQUIRED.
+	Status GetVolumeReplicationInfoResponse_ReplicationStatus `protobuf:"varint,4,opt,name=status,proto3,enum=csi.v1.GetVolumeReplicationInfoResponse_ReplicationStatus" json:"status,omitempty"`
+	// Contains a human-readable message that describes the current
+	// state of replication.
+	// This field is OPTIONAL.
+	StatusMessage string `protobuf:"bytes,5,opt,name=status_message,json=statusMessage,proto3" json:"status_message,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *GetVolumeReplicationInfoResponse) Reset() {
+	*x = GetVolumeReplicationInfoResponse{}
+	mi := &file_csi_proto_msgTypes[63]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GetVolumeReplicationInfoResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GetVolumeReplicationInfoResponse) ProtoMessage() {}
+
+func (x *GetVolumeReplicationInfoResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_csi_proto_msgTypes[63]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GetVolumeReplicationInfoResponse.ProtoReflect.Descriptor instead.
+func (*GetVolumeReplicationInfoResponse) Descriptor() ([]byte, []int) {
+	return file_csi_proto_rawDescGZIP(), []int{63}
+}
+
+func (x *GetVolumeReplicationInfoResponse) GetLastSyncTime() *timestamppb.Timestamp {
+	if x != nil {
+		return x.LastSyncTime
+	}
+	return nil
+}
+
+func (x *GetVolumeReplicationInfoResponse) GetLastSyncDuration() *durationpb.Duration {
+	if x != nil {
+		return x.LastSyncDuration
+	}
+	return nil
+}
+
+func (x *GetVolumeReplicationInfoResponse) GetLastSyncBytes() int64 {
+	if x != nil {
+		return x.LastSyncBytes
+	}
+	return 0
+}
+
+func (x *GetVolumeReplicationInfoResponse) GetStatus() GetVolumeReplicationInfoResponse_ReplicationStatus {
+	if x != nil {
+		return x.Status
+	}
+	return GetVolumeReplicationInfoResponse_UNKNOWN
+}
+
+func (x *GetVolumeReplicationInfoResponse) GetStatusMessage() string {
+	if x != nil {
+		return x.StatusMessage
+	}
+	return ""
+}
+
+// GetReplicationDestinationInfoRequest holds the required
+// information to get the destination volume details for an
+// existing replication.
+type GetReplicationDestinationInfoRequest struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// The ID of the source volume for which destination details are
+	// requested.
+	// This field is REQUIRED.
+	VolumeId string `protobuf:"bytes,1,opt,name=volume_id,json=volumeId,proto3" json:"volume_id,omitempty"`
+	// Secrets required by the plugin to complete the request.
+	// This field is OPTIONAL.
+	Secrets       map[string]string `protobuf:"bytes,2,rep,name=secrets,proto3" json:"secrets,omitempty" protobuf_key:"bytes,1,opt,name=key" protobuf_val:"bytes,2,opt,name=value"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *GetReplicationDestinationInfoRequest) Reset() {
+	*x = GetReplicationDestinationInfoRequest{}
+	mi := &file_csi_proto_msgTypes[64]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GetReplicationDestinationInfoRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GetReplicationDestinationInfoRequest) ProtoMessage() {}
+
+func (x *GetReplicationDestinationInfoRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_csi_proto_msgTypes[64]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GetReplicationDestinationInfoRequest.ProtoReflect.Descriptor instead.
+func (*GetReplicationDestinationInfoRequest) Descriptor() ([]byte, []int) {
+	return file_csi_proto_rawDescGZIP(), []int{64}
+}
+
+func (x *GetReplicationDestinationInfoRequest) GetVolumeId() string {
+	if x != nil {
+		return x.VolumeId
+	}
+	return ""
+}
+
+func (x *GetReplicationDestinationInfoRequest) GetSecrets() map[string]string {
+	if x != nil {
+		return x.Secrets
+	}
+	return nil
+}
+
+// GetReplicationDestinationInfoResponse holds the destination volume
+// details for an existing replication.
+type GetReplicationDestinationInfoResponse struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// The destination volume ID on the remote/target cluster.
+	// This field is REQUIRED.
+	VolumeId      string `protobuf:"bytes,1,opt,name=volume_id,json=volumeId,proto3" json:"volume_id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *GetReplicationDestinationInfoResponse) Reset() {
+	*x = GetReplicationDestinationInfoResponse{}
+	mi := &file_csi_proto_msgTypes[65]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GetReplicationDestinationInfoResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GetReplicationDestinationInfoResponse) ProtoMessage() {}
+
+func (x *GetReplicationDestinationInfoResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_csi_proto_msgTypes[65]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GetReplicationDestinationInfoResponse.ProtoReflect.Descriptor instead.
+func (*GetReplicationDestinationInfoResponse) Descriptor() ([]byte, []int) {
+	return file_csi_proto_rawDescGZIP(), []int{65}
+}
+
+func (x *GetReplicationDestinationInfoResponse) GetVolumeId() string {
+	if x != nil {
+		return x.VolumeId
+	}
+	return ""
+}
+
 type NodeStageVolumeRequest struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// The ID of the volume to publish. This field is REQUIRED.
@@ -4586,7 +5505,7 @@ type NodeStageVolumeRequest struct {
 
 func (x *NodeStageVolumeRequest) Reset() {
 	*x = NodeStageVolumeRequest{}
-	mi := &file_csi_proto_msgTypes[52]
+	mi := &file_csi_proto_msgTypes[66]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4598,7 +5517,7 @@ func (x *NodeStageVolumeRequest) String() string {
 func (*NodeStageVolumeRequest) ProtoMessage() {}
 
 func (x *NodeStageVolumeRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_csi_proto_msgTypes[52]
+	mi := &file_csi_proto_msgTypes[66]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4611,7 +5530,7 @@ func (x *NodeStageVolumeRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use NodeStageVolumeRequest.ProtoReflect.Descriptor instead.
 func (*NodeStageVolumeRequest) Descriptor() ([]byte, []int) {
-	return file_csi_proto_rawDescGZIP(), []int{52}
+	return file_csi_proto_rawDescGZIP(), []int{66}
 }
 
 func (x *NodeStageVolumeRequest) GetVolumeId() string {
@@ -4664,7 +5583,7 @@ type NodeStageVolumeResponse struct {
 
 func (x *NodeStageVolumeResponse) Reset() {
 	*x = NodeStageVolumeResponse{}
-	mi := &file_csi_proto_msgTypes[53]
+	mi := &file_csi_proto_msgTypes[67]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4676,7 +5595,7 @@ func (x *NodeStageVolumeResponse) String() string {
 func (*NodeStageVolumeResponse) ProtoMessage() {}
 
 func (x *NodeStageVolumeResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_csi_proto_msgTypes[53]
+	mi := &file_csi_proto_msgTypes[67]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4689,7 +5608,7 @@ func (x *NodeStageVolumeResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use NodeStageVolumeResponse.ProtoReflect.Descriptor instead.
 func (*NodeStageVolumeResponse) Descriptor() ([]byte, []int) {
-	return file_csi_proto_rawDescGZIP(), []int{53}
+	return file_csi_proto_rawDescGZIP(), []int{67}
 }
 
 type NodeUnstageVolumeRequest struct {
@@ -4710,7 +5629,7 @@ type NodeUnstageVolumeRequest struct {
 
 func (x *NodeUnstageVolumeRequest) Reset() {
 	*x = NodeUnstageVolumeRequest{}
-	mi := &file_csi_proto_msgTypes[54]
+	mi := &file_csi_proto_msgTypes[68]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4722,7 +5641,7 @@ func (x *NodeUnstageVolumeRequest) String() string {
 func (*NodeUnstageVolumeRequest) ProtoMessage() {}
 
 func (x *NodeUnstageVolumeRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_csi_proto_msgTypes[54]
+	mi := &file_csi_proto_msgTypes[68]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4735,7 +5654,7 @@ func (x *NodeUnstageVolumeRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use NodeUnstageVolumeRequest.ProtoReflect.Descriptor instead.
 func (*NodeUnstageVolumeRequest) Descriptor() ([]byte, []int) {
-	return file_csi_proto_rawDescGZIP(), []int{54}
+	return file_csi_proto_rawDescGZIP(), []int{68}
 }
 
 func (x *NodeUnstageVolumeRequest) GetVolumeId() string {
@@ -4760,7 +5679,7 @@ type NodeUnstageVolumeResponse struct {
 
 func (x *NodeUnstageVolumeResponse) Reset() {
 	*x = NodeUnstageVolumeResponse{}
-	mi := &file_csi_proto_msgTypes[55]
+	mi := &file_csi_proto_msgTypes[69]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4772,7 +5691,7 @@ func (x *NodeUnstageVolumeResponse) String() string {
 func (*NodeUnstageVolumeResponse) ProtoMessage() {}
 
 func (x *NodeUnstageVolumeResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_csi_proto_msgTypes[55]
+	mi := &file_csi_proto_msgTypes[69]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4785,7 +5704,7 @@ func (x *NodeUnstageVolumeResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use NodeUnstageVolumeResponse.ProtoReflect.Descriptor instead.
 func (*NodeUnstageVolumeResponse) Descriptor() ([]byte, []int) {
-	return file_csi_proto_rawDescGZIP(), []int{55}
+	return file_csi_proto_rawDescGZIP(), []int{69}
 }
 
 type NodePublishVolumeRequest struct {
@@ -4849,7 +5768,7 @@ type NodePublishVolumeRequest struct {
 
 func (x *NodePublishVolumeRequest) Reset() {
 	*x = NodePublishVolumeRequest{}
-	mi := &file_csi_proto_msgTypes[56]
+	mi := &file_csi_proto_msgTypes[70]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4861,7 +5780,7 @@ func (x *NodePublishVolumeRequest) String() string {
 func (*NodePublishVolumeRequest) ProtoMessage() {}
 
 func (x *NodePublishVolumeRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_csi_proto_msgTypes[56]
+	mi := &file_csi_proto_msgTypes[70]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4874,7 +5793,7 @@ func (x *NodePublishVolumeRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use NodePublishVolumeRequest.ProtoReflect.Descriptor instead.
 func (*NodePublishVolumeRequest) Descriptor() ([]byte, []int) {
-	return file_csi_proto_rawDescGZIP(), []int{56}
+	return file_csi_proto_rawDescGZIP(), []int{70}
 }
 
 func (x *NodePublishVolumeRequest) GetVolumeId() string {
@@ -4941,7 +5860,7 @@ type NodePublishVolumeResponse struct {
 
 func (x *NodePublishVolumeResponse) Reset() {
 	*x = NodePublishVolumeResponse{}
-	mi := &file_csi_proto_msgTypes[57]
+	mi := &file_csi_proto_msgTypes[71]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4953,7 +5872,7 @@ func (x *NodePublishVolumeResponse) String() string {
 func (*NodePublishVolumeResponse) ProtoMessage() {}
 
 func (x *NodePublishVolumeResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_csi_proto_msgTypes[57]
+	mi := &file_csi_proto_msgTypes[71]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4966,7 +5885,7 @@ func (x *NodePublishVolumeResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use NodePublishVolumeResponse.ProtoReflect.Descriptor instead.
 func (*NodePublishVolumeResponse) Descriptor() ([]byte, []int) {
-	return file_csi_proto_rawDescGZIP(), []int{57}
+	return file_csi_proto_rawDescGZIP(), []int{71}
 }
 
 type NodeUnpublishVolumeRequest struct {
@@ -4988,7 +5907,7 @@ type NodeUnpublishVolumeRequest struct {
 
 func (x *NodeUnpublishVolumeRequest) Reset() {
 	*x = NodeUnpublishVolumeRequest{}
-	mi := &file_csi_proto_msgTypes[58]
+	mi := &file_csi_proto_msgTypes[72]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5000,7 +5919,7 @@ func (x *NodeUnpublishVolumeRequest) String() string {
 func (*NodeUnpublishVolumeRequest) ProtoMessage() {}
 
 func (x *NodeUnpublishVolumeRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_csi_proto_msgTypes[58]
+	mi := &file_csi_proto_msgTypes[72]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5013,7 +5932,7 @@ func (x *NodeUnpublishVolumeRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use NodeUnpublishVolumeRequest.ProtoReflect.Descriptor instead.
 func (*NodeUnpublishVolumeRequest) Descriptor() ([]byte, []int) {
-	return file_csi_proto_rawDescGZIP(), []int{58}
+	return file_csi_proto_rawDescGZIP(), []int{72}
 }
 
 func (x *NodeUnpublishVolumeRequest) GetVolumeId() string {
@@ -5038,7 +5957,7 @@ type NodeUnpublishVolumeResponse struct {
 
 func (x *NodeUnpublishVolumeResponse) Reset() {
 	*x = NodeUnpublishVolumeResponse{}
-	mi := &file_csi_proto_msgTypes[59]
+	mi := &file_csi_proto_msgTypes[73]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5050,7 +5969,7 @@ func (x *NodeUnpublishVolumeResponse) String() string {
 func (*NodeUnpublishVolumeResponse) ProtoMessage() {}
 
 func (x *NodeUnpublishVolumeResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_csi_proto_msgTypes[59]
+	mi := &file_csi_proto_msgTypes[73]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5063,7 +5982,7 @@ func (x *NodeUnpublishVolumeResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use NodeUnpublishVolumeResponse.ProtoReflect.Descriptor instead.
 func (*NodeUnpublishVolumeResponse) Descriptor() ([]byte, []int) {
-	return file_csi_proto_rawDescGZIP(), []int{59}
+	return file_csi_proto_rawDescGZIP(), []int{73}
 }
 
 type NodeGetVolumeStatsRequest struct {
@@ -5096,7 +6015,7 @@ type NodeGetVolumeStatsRequest struct {
 
 func (x *NodeGetVolumeStatsRequest) Reset() {
 	*x = NodeGetVolumeStatsRequest{}
-	mi := &file_csi_proto_msgTypes[60]
+	mi := &file_csi_proto_msgTypes[74]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5108,7 +6027,7 @@ func (x *NodeGetVolumeStatsRequest) String() string {
 func (*NodeGetVolumeStatsRequest) ProtoMessage() {}
 
 func (x *NodeGetVolumeStatsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_csi_proto_msgTypes[60]
+	mi := &file_csi_proto_msgTypes[74]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5121,7 +6040,7 @@ func (x *NodeGetVolumeStatsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use NodeGetVolumeStatsRequest.ProtoReflect.Descriptor instead.
 func (*NodeGetVolumeStatsRequest) Descriptor() ([]byte, []int) {
-	return file_csi_proto_rawDescGZIP(), []int{60}
+	return file_csi_proto_rawDescGZIP(), []int{74}
 }
 
 func (x *NodeGetVolumeStatsRequest) GetVolumeId() string {
@@ -5155,7 +6074,7 @@ type NodeGetVolumeStatsResponse struct {
 
 func (x *NodeGetVolumeStatsResponse) Reset() {
 	*x = NodeGetVolumeStatsResponse{}
-	mi := &file_csi_proto_msgTypes[61]
+	mi := &file_csi_proto_msgTypes[75]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5167,7 +6086,7 @@ func (x *NodeGetVolumeStatsResponse) String() string {
 func (*NodeGetVolumeStatsResponse) ProtoMessage() {}
 
 func (x *NodeGetVolumeStatsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_csi_proto_msgTypes[61]
+	mi := &file_csi_proto_msgTypes[75]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5180,7 +6099,7 @@ func (x *NodeGetVolumeStatsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use NodeGetVolumeStatsResponse.ProtoReflect.Descriptor instead.
 func (*NodeGetVolumeStatsResponse) Descriptor() ([]byte, []int) {
-	return file_csi_proto_rawDescGZIP(), []int{61}
+	return file_csi_proto_rawDescGZIP(), []int{75}
 }
 
 func (x *NodeGetVolumeStatsResponse) GetUsage() []*VolumeUsage {
@@ -5209,7 +6128,7 @@ type VolumeUsage struct {
 
 func (x *VolumeUsage) Reset() {
 	*x = VolumeUsage{}
-	mi := &file_csi_proto_msgTypes[62]
+	mi := &file_csi_proto_msgTypes[76]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5221,7 +6140,7 @@ func (x *VolumeUsage) String() string {
 func (*VolumeUsage) ProtoMessage() {}
 
 func (x *VolumeUsage) ProtoReflect() protoreflect.Message {
-	mi := &file_csi_proto_msgTypes[62]
+	mi := &file_csi_proto_msgTypes[76]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5234,7 +6153,7 @@ func (x *VolumeUsage) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use VolumeUsage.ProtoReflect.Descriptor instead.
 func (*VolumeUsage) Descriptor() ([]byte, []int) {
-	return file_csi_proto_rawDescGZIP(), []int{62}
+	return file_csi_proto_rawDescGZIP(), []int{76}
 }
 
 func (x *VolumeUsage) GetAvailable() int64 {
@@ -5296,7 +6215,7 @@ type NodeGetVolumeHealthRequest struct {
 
 func (x *NodeGetVolumeHealthRequest) Reset() {
 	*x = NodeGetVolumeHealthRequest{}
-	mi := &file_csi_proto_msgTypes[63]
+	mi := &file_csi_proto_msgTypes[77]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5308,7 +6227,7 @@ func (x *NodeGetVolumeHealthRequest) String() string {
 func (*NodeGetVolumeHealthRequest) ProtoMessage() {}
 
 func (x *NodeGetVolumeHealthRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_csi_proto_msgTypes[63]
+	mi := &file_csi_proto_msgTypes[77]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5321,7 +6240,7 @@ func (x *NodeGetVolumeHealthRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use NodeGetVolumeHealthRequest.ProtoReflect.Descriptor instead.
 func (*NodeGetVolumeHealthRequest) Descriptor() ([]byte, []int) {
-	return file_csi_proto_rawDescGZIP(), []int{63}
+	return file_csi_proto_rawDescGZIP(), []int{77}
 }
 
 func (x *NodeGetVolumeHealthRequest) GetVolumeId() string {
@@ -5356,7 +6275,7 @@ type NodeGetVolumeHealthResponse struct {
 
 func (x *NodeGetVolumeHealthResponse) Reset() {
 	*x = NodeGetVolumeHealthResponse{}
-	mi := &file_csi_proto_msgTypes[64]
+	mi := &file_csi_proto_msgTypes[78]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5368,7 +6287,7 @@ func (x *NodeGetVolumeHealthResponse) String() string {
 func (*NodeGetVolumeHealthResponse) ProtoMessage() {}
 
 func (x *NodeGetVolumeHealthResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_csi_proto_msgTypes[64]
+	mi := &file_csi_proto_msgTypes[78]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5381,7 +6300,7 @@ func (x *NodeGetVolumeHealthResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use NodeGetVolumeHealthResponse.ProtoReflect.Descriptor instead.
 func (*NodeGetVolumeHealthResponse) Descriptor() ([]byte, []int) {
-	return file_csi_proto_rawDescGZIP(), []int{64}
+	return file_csi_proto_rawDescGZIP(), []int{78}
 }
 
 func (x *NodeGetVolumeHealthResponse) GetVolumeHealth() *VolumeHealth {
@@ -5403,7 +6322,7 @@ type NodeGetStorageHealthRequest struct {
 
 func (x *NodeGetStorageHealthRequest) Reset() {
 	*x = NodeGetStorageHealthRequest{}
-	mi := &file_csi_proto_msgTypes[65]
+	mi := &file_csi_proto_msgTypes[79]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5415,7 +6334,7 @@ func (x *NodeGetStorageHealthRequest) String() string {
 func (*NodeGetStorageHealthRequest) ProtoMessage() {}
 
 func (x *NodeGetStorageHealthRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_csi_proto_msgTypes[65]
+	mi := &file_csi_proto_msgTypes[79]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5428,7 +6347,7 @@ func (x *NodeGetStorageHealthRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use NodeGetStorageHealthRequest.ProtoReflect.Descriptor instead.
 func (*NodeGetStorageHealthRequest) Descriptor() ([]byte, []int) {
-	return file_csi_proto_rawDescGZIP(), []int{65}
+	return file_csi_proto_rawDescGZIP(), []int{79}
 }
 
 func (x *NodeGetStorageHealthRequest) GetSecrets() map[string]string {
@@ -5450,7 +6369,7 @@ type NodeGetStorageHealthResponse struct {
 
 func (x *NodeGetStorageHealthResponse) Reset() {
 	*x = NodeGetStorageHealthResponse{}
-	mi := &file_csi_proto_msgTypes[66]
+	mi := &file_csi_proto_msgTypes[80]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5462,7 +6381,7 @@ func (x *NodeGetStorageHealthResponse) String() string {
 func (*NodeGetStorageHealthResponse) ProtoMessage() {}
 
 func (x *NodeGetStorageHealthResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_csi_proto_msgTypes[66]
+	mi := &file_csi_proto_msgTypes[80]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5475,7 +6394,7 @@ func (x *NodeGetStorageHealthResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use NodeGetStorageHealthResponse.ProtoReflect.Descriptor instead.
 func (*NodeGetStorageHealthResponse) Descriptor() ([]byte, []int) {
-	return file_csi_proto_rawDescGZIP(), []int{66}
+	return file_csi_proto_rawDescGZIP(), []int{80}
 }
 
 func (x *NodeGetStorageHealthResponse) GetBackendHealth() []*NodeGetStorageHealthResponse_StorageBackendHealth {
@@ -5493,7 +6412,7 @@ type NodeGetCapabilitiesRequest struct {
 
 func (x *NodeGetCapabilitiesRequest) Reset() {
 	*x = NodeGetCapabilitiesRequest{}
-	mi := &file_csi_proto_msgTypes[67]
+	mi := &file_csi_proto_msgTypes[81]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5505,7 +6424,7 @@ func (x *NodeGetCapabilitiesRequest) String() string {
 func (*NodeGetCapabilitiesRequest) ProtoMessage() {}
 
 func (x *NodeGetCapabilitiesRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_csi_proto_msgTypes[67]
+	mi := &file_csi_proto_msgTypes[81]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5518,7 +6437,7 @@ func (x *NodeGetCapabilitiesRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use NodeGetCapabilitiesRequest.ProtoReflect.Descriptor instead.
 func (*NodeGetCapabilitiesRequest) Descriptor() ([]byte, []int) {
-	return file_csi_proto_rawDescGZIP(), []int{67}
+	return file_csi_proto_rawDescGZIP(), []int{81}
 }
 
 type NodeGetCapabilitiesResponse struct {
@@ -5532,7 +6451,7 @@ type NodeGetCapabilitiesResponse struct {
 
 func (x *NodeGetCapabilitiesResponse) Reset() {
 	*x = NodeGetCapabilitiesResponse{}
-	mi := &file_csi_proto_msgTypes[68]
+	mi := &file_csi_proto_msgTypes[82]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5544,7 +6463,7 @@ func (x *NodeGetCapabilitiesResponse) String() string {
 func (*NodeGetCapabilitiesResponse) ProtoMessage() {}
 
 func (x *NodeGetCapabilitiesResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_csi_proto_msgTypes[68]
+	mi := &file_csi_proto_msgTypes[82]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5557,7 +6476,7 @@ func (x *NodeGetCapabilitiesResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use NodeGetCapabilitiesResponse.ProtoReflect.Descriptor instead.
 func (*NodeGetCapabilitiesResponse) Descriptor() ([]byte, []int) {
-	return file_csi_proto_rawDescGZIP(), []int{68}
+	return file_csi_proto_rawDescGZIP(), []int{82}
 }
 
 func (x *NodeGetCapabilitiesResponse) GetCapabilities() []*NodeServiceCapability {
@@ -5580,7 +6499,7 @@ type NodeServiceCapability struct {
 
 func (x *NodeServiceCapability) Reset() {
 	*x = NodeServiceCapability{}
-	mi := &file_csi_proto_msgTypes[69]
+	mi := &file_csi_proto_msgTypes[83]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5592,7 +6511,7 @@ func (x *NodeServiceCapability) String() string {
 func (*NodeServiceCapability) ProtoMessage() {}
 
 func (x *NodeServiceCapability) ProtoReflect() protoreflect.Message {
-	mi := &file_csi_proto_msgTypes[69]
+	mi := &file_csi_proto_msgTypes[83]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5605,7 +6524,7 @@ func (x *NodeServiceCapability) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use NodeServiceCapability.ProtoReflect.Descriptor instead.
 func (*NodeServiceCapability) Descriptor() ([]byte, []int) {
-	return file_csi_proto_rawDescGZIP(), []int{69}
+	return file_csi_proto_rawDescGZIP(), []int{83}
 }
 
 func (x *NodeServiceCapability) GetType() isNodeServiceCapability_Type {
@@ -5654,7 +6573,7 @@ type NodeGetInfoRequest struct {
 
 func (x *NodeGetInfoRequest) Reset() {
 	*x = NodeGetInfoRequest{}
-	mi := &file_csi_proto_msgTypes[70]
+	mi := &file_csi_proto_msgTypes[84]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5666,7 +6585,7 @@ func (x *NodeGetInfoRequest) String() string {
 func (*NodeGetInfoRequest) ProtoMessage() {}
 
 func (x *NodeGetInfoRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_csi_proto_msgTypes[70]
+	mi := &file_csi_proto_msgTypes[84]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5679,7 +6598,7 @@ func (x *NodeGetInfoRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use NodeGetInfoRequest.ProtoReflect.Descriptor instead.
 func (*NodeGetInfoRequest) Descriptor() ([]byte, []int) {
-	return file_csi_proto_rawDescGZIP(), []int{70}
+	return file_csi_proto_rawDescGZIP(), []int{84}
 }
 
 func (x *NodeGetInfoRequest) GetControllerGetNodeInfo() bool {
@@ -5723,10 +6642,8 @@ type NodeGetInfoResponse struct {
 	// no topological constraints declared for V.
 	//
 	// Example 1:
-	//
-	//	accessible_topology =
-	//	  {"region": "R1", "zone": "Z2"}
-	//
+	//   accessible_topology =
+	//     {"region": "R1", "zone": "Z2"}
 	// Indicates the node exists within the "region" "R1" and the "zone"
 	// "Z2".
 	AccessibleTopology *Topology `protobuf:"bytes,3,opt,name=accessible_topology,json=accessibleTopology,proto3" json:"accessible_topology,omitempty"`
@@ -5736,7 +6653,7 @@ type NodeGetInfoResponse struct {
 
 func (x *NodeGetInfoResponse) Reset() {
 	*x = NodeGetInfoResponse{}
-	mi := &file_csi_proto_msgTypes[71]
+	mi := &file_csi_proto_msgTypes[85]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5748,7 +6665,7 @@ func (x *NodeGetInfoResponse) String() string {
 func (*NodeGetInfoResponse) ProtoMessage() {}
 
 func (x *NodeGetInfoResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_csi_proto_msgTypes[71]
+	mi := &file_csi_proto_msgTypes[85]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5761,7 +6678,7 @@ func (x *NodeGetInfoResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use NodeGetInfoResponse.ProtoReflect.Descriptor instead.
 func (*NodeGetInfoResponse) Descriptor() ([]byte, []int) {
-	return file_csi_proto_rawDescGZIP(), []int{71}
+	return file_csi_proto_rawDescGZIP(), []int{85}
 }
 
 func (x *NodeGetInfoResponse) GetNodeId() string {
@@ -5832,7 +6749,7 @@ type NodeExpandVolumeRequest struct {
 
 func (x *NodeExpandVolumeRequest) Reset() {
 	*x = NodeExpandVolumeRequest{}
-	mi := &file_csi_proto_msgTypes[72]
+	mi := &file_csi_proto_msgTypes[86]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5844,7 +6761,7 @@ func (x *NodeExpandVolumeRequest) String() string {
 func (*NodeExpandVolumeRequest) ProtoMessage() {}
 
 func (x *NodeExpandVolumeRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_csi_proto_msgTypes[72]
+	mi := &file_csi_proto_msgTypes[86]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5857,7 +6774,7 @@ func (x *NodeExpandVolumeRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use NodeExpandVolumeRequest.ProtoReflect.Descriptor instead.
 func (*NodeExpandVolumeRequest) Descriptor() ([]byte, []int) {
-	return file_csi_proto_rawDescGZIP(), []int{72}
+	return file_csi_proto_rawDescGZIP(), []int{86}
 }
 
 func (x *NodeExpandVolumeRequest) GetVolumeId() string {
@@ -5912,7 +6829,7 @@ type NodeExpandVolumeResponse struct {
 
 func (x *NodeExpandVolumeResponse) Reset() {
 	*x = NodeExpandVolumeResponse{}
-	mi := &file_csi_proto_msgTypes[73]
+	mi := &file_csi_proto_msgTypes[87]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5924,7 +6841,7 @@ func (x *NodeExpandVolumeResponse) String() string {
 func (*NodeExpandVolumeResponse) ProtoMessage() {}
 
 func (x *NodeExpandVolumeResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_csi_proto_msgTypes[73]
+	mi := &file_csi_proto_msgTypes[87]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5937,7 +6854,7 @@ func (x *NodeExpandVolumeResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use NodeExpandVolumeResponse.ProtoReflect.Descriptor instead.
 func (*NodeExpandVolumeResponse) Descriptor() ([]byte, []int) {
-	return file_csi_proto_rawDescGZIP(), []int{73}
+	return file_csi_proto_rawDescGZIP(), []int{87}
 }
 
 func (x *NodeExpandVolumeResponse) GetCapacityBytes() int64 {
@@ -5955,7 +6872,7 @@ type GroupControllerGetCapabilitiesRequest struct {
 
 func (x *GroupControllerGetCapabilitiesRequest) Reset() {
 	*x = GroupControllerGetCapabilitiesRequest{}
-	mi := &file_csi_proto_msgTypes[74]
+	mi := &file_csi_proto_msgTypes[88]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5967,7 +6884,7 @@ func (x *GroupControllerGetCapabilitiesRequest) String() string {
 func (*GroupControllerGetCapabilitiesRequest) ProtoMessage() {}
 
 func (x *GroupControllerGetCapabilitiesRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_csi_proto_msgTypes[74]
+	mi := &file_csi_proto_msgTypes[88]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5980,7 +6897,7 @@ func (x *GroupControllerGetCapabilitiesRequest) ProtoReflect() protoreflect.Mess
 
 // Deprecated: Use GroupControllerGetCapabilitiesRequest.ProtoReflect.Descriptor instead.
 func (*GroupControllerGetCapabilitiesRequest) Descriptor() ([]byte, []int) {
-	return file_csi_proto_rawDescGZIP(), []int{74}
+	return file_csi_proto_rawDescGZIP(), []int{88}
 }
 
 type GroupControllerGetCapabilitiesResponse struct {
@@ -5994,7 +6911,7 @@ type GroupControllerGetCapabilitiesResponse struct {
 
 func (x *GroupControllerGetCapabilitiesResponse) Reset() {
 	*x = GroupControllerGetCapabilitiesResponse{}
-	mi := &file_csi_proto_msgTypes[75]
+	mi := &file_csi_proto_msgTypes[89]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -6006,7 +6923,7 @@ func (x *GroupControllerGetCapabilitiesResponse) String() string {
 func (*GroupControllerGetCapabilitiesResponse) ProtoMessage() {}
 
 func (x *GroupControllerGetCapabilitiesResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_csi_proto_msgTypes[75]
+	mi := &file_csi_proto_msgTypes[89]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -6019,7 +6936,7 @@ func (x *GroupControllerGetCapabilitiesResponse) ProtoReflect() protoreflect.Mes
 
 // Deprecated: Use GroupControllerGetCapabilitiesResponse.ProtoReflect.Descriptor instead.
 func (*GroupControllerGetCapabilitiesResponse) Descriptor() ([]byte, []int) {
-	return file_csi_proto_rawDescGZIP(), []int{75}
+	return file_csi_proto_rawDescGZIP(), []int{89}
 }
 
 func (x *GroupControllerGetCapabilitiesResponse) GetCapabilities() []*GroupControllerServiceCapability {
@@ -6042,7 +6959,7 @@ type GroupControllerServiceCapability struct {
 
 func (x *GroupControllerServiceCapability) Reset() {
 	*x = GroupControllerServiceCapability{}
-	mi := &file_csi_proto_msgTypes[76]
+	mi := &file_csi_proto_msgTypes[90]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -6054,7 +6971,7 @@ func (x *GroupControllerServiceCapability) String() string {
 func (*GroupControllerServiceCapability) ProtoMessage() {}
 
 func (x *GroupControllerServiceCapability) ProtoReflect() protoreflect.Message {
-	mi := &file_csi_proto_msgTypes[76]
+	mi := &file_csi_proto_msgTypes[90]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -6067,7 +6984,7 @@ func (x *GroupControllerServiceCapability) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GroupControllerServiceCapability.ProtoReflect.Descriptor instead.
 func (*GroupControllerServiceCapability) Descriptor() ([]byte, []int) {
-	return file_csi_proto_rawDescGZIP(), []int{76}
+	return file_csi_proto_rawDescGZIP(), []int{90}
 }
 
 func (x *GroupControllerServiceCapability) GetType() isGroupControllerServiceCapability_Type {
@@ -6126,7 +7043,7 @@ type CreateVolumeGroupSnapshotRequest struct {
 
 func (x *CreateVolumeGroupSnapshotRequest) Reset() {
 	*x = CreateVolumeGroupSnapshotRequest{}
-	mi := &file_csi_proto_msgTypes[77]
+	mi := &file_csi_proto_msgTypes[91]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -6138,7 +7055,7 @@ func (x *CreateVolumeGroupSnapshotRequest) String() string {
 func (*CreateVolumeGroupSnapshotRequest) ProtoMessage() {}
 
 func (x *CreateVolumeGroupSnapshotRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_csi_proto_msgTypes[77]
+	mi := &file_csi_proto_msgTypes[91]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -6151,7 +7068,7 @@ func (x *CreateVolumeGroupSnapshotRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CreateVolumeGroupSnapshotRequest.ProtoReflect.Descriptor instead.
 func (*CreateVolumeGroupSnapshotRequest) Descriptor() ([]byte, []int) {
-	return file_csi_proto_rawDescGZIP(), []int{77}
+	return file_csi_proto_rawDescGZIP(), []int{91}
 }
 
 func (x *CreateVolumeGroupSnapshotRequest) GetName() string {
@@ -6193,7 +7110,7 @@ type CreateVolumeGroupSnapshotResponse struct {
 
 func (x *CreateVolumeGroupSnapshotResponse) Reset() {
 	*x = CreateVolumeGroupSnapshotResponse{}
-	mi := &file_csi_proto_msgTypes[78]
+	mi := &file_csi_proto_msgTypes[92]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -6205,7 +7122,7 @@ func (x *CreateVolumeGroupSnapshotResponse) String() string {
 func (*CreateVolumeGroupSnapshotResponse) ProtoMessage() {}
 
 func (x *CreateVolumeGroupSnapshotResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_csi_proto_msgTypes[78]
+	mi := &file_csi_proto_msgTypes[92]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -6218,7 +7135,7 @@ func (x *CreateVolumeGroupSnapshotResponse) ProtoReflect() protoreflect.Message 
 
 // Deprecated: Use CreateVolumeGroupSnapshotResponse.ProtoReflect.Descriptor instead.
 func (*CreateVolumeGroupSnapshotResponse) Descriptor() ([]byte, []int) {
-	return file_csi_proto_rawDescGZIP(), []int{78}
+	return file_csi_proto_rawDescGZIP(), []int{92}
 }
 
 func (x *CreateVolumeGroupSnapshotResponse) GetGroupSnapshot() *VolumeGroupSnapshot {
@@ -6262,7 +7179,7 @@ type VolumeGroupSnapshot struct {
 
 func (x *VolumeGroupSnapshot) Reset() {
 	*x = VolumeGroupSnapshot{}
-	mi := &file_csi_proto_msgTypes[79]
+	mi := &file_csi_proto_msgTypes[93]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -6274,7 +7191,7 @@ func (x *VolumeGroupSnapshot) String() string {
 func (*VolumeGroupSnapshot) ProtoMessage() {}
 
 func (x *VolumeGroupSnapshot) ProtoReflect() protoreflect.Message {
-	mi := &file_csi_proto_msgTypes[79]
+	mi := &file_csi_proto_msgTypes[93]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -6287,7 +7204,7 @@ func (x *VolumeGroupSnapshot) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use VolumeGroupSnapshot.ProtoReflect.Descriptor instead.
 func (*VolumeGroupSnapshot) Descriptor() ([]byte, []int) {
-	return file_csi_proto_rawDescGZIP(), []int{79}
+	return file_csi_proto_rawDescGZIP(), []int{93}
 }
 
 func (x *VolumeGroupSnapshot) GetGroupSnapshotId() string {
@@ -6346,7 +7263,7 @@ type DeleteVolumeGroupSnapshotRequest struct {
 
 func (x *DeleteVolumeGroupSnapshotRequest) Reset() {
 	*x = DeleteVolumeGroupSnapshotRequest{}
-	mi := &file_csi_proto_msgTypes[80]
+	mi := &file_csi_proto_msgTypes[94]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -6358,7 +7275,7 @@ func (x *DeleteVolumeGroupSnapshotRequest) String() string {
 func (*DeleteVolumeGroupSnapshotRequest) ProtoMessage() {}
 
 func (x *DeleteVolumeGroupSnapshotRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_csi_proto_msgTypes[80]
+	mi := &file_csi_proto_msgTypes[94]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -6371,7 +7288,7 @@ func (x *DeleteVolumeGroupSnapshotRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DeleteVolumeGroupSnapshotRequest.ProtoReflect.Descriptor instead.
 func (*DeleteVolumeGroupSnapshotRequest) Descriptor() ([]byte, []int) {
-	return file_csi_proto_rawDescGZIP(), []int{80}
+	return file_csi_proto_rawDescGZIP(), []int{94}
 }
 
 func (x *DeleteVolumeGroupSnapshotRequest) GetGroupSnapshotId() string {
@@ -6403,7 +7320,7 @@ type DeleteVolumeGroupSnapshotResponse struct {
 
 func (x *DeleteVolumeGroupSnapshotResponse) Reset() {
 	*x = DeleteVolumeGroupSnapshotResponse{}
-	mi := &file_csi_proto_msgTypes[81]
+	mi := &file_csi_proto_msgTypes[95]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -6415,7 +7332,7 @@ func (x *DeleteVolumeGroupSnapshotResponse) String() string {
 func (*DeleteVolumeGroupSnapshotResponse) ProtoMessage() {}
 
 func (x *DeleteVolumeGroupSnapshotResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_csi_proto_msgTypes[81]
+	mi := &file_csi_proto_msgTypes[95]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -6428,7 +7345,7 @@ func (x *DeleteVolumeGroupSnapshotResponse) ProtoReflect() protoreflect.Message 
 
 // Deprecated: Use DeleteVolumeGroupSnapshotResponse.ProtoReflect.Descriptor instead.
 func (*DeleteVolumeGroupSnapshotResponse) Descriptor() ([]byte, []int) {
-	return file_csi_proto_rawDescGZIP(), []int{81}
+	return file_csi_proto_rawDescGZIP(), []int{95}
 }
 
 type GetVolumeGroupSnapshotRequest struct {
@@ -6460,7 +7377,7 @@ type GetVolumeGroupSnapshotRequest struct {
 
 func (x *GetVolumeGroupSnapshotRequest) Reset() {
 	*x = GetVolumeGroupSnapshotRequest{}
-	mi := &file_csi_proto_msgTypes[82]
+	mi := &file_csi_proto_msgTypes[96]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -6472,7 +7389,7 @@ func (x *GetVolumeGroupSnapshotRequest) String() string {
 func (*GetVolumeGroupSnapshotRequest) ProtoMessage() {}
 
 func (x *GetVolumeGroupSnapshotRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_csi_proto_msgTypes[82]
+	mi := &file_csi_proto_msgTypes[96]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -6485,7 +7402,7 @@ func (x *GetVolumeGroupSnapshotRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetVolumeGroupSnapshotRequest.ProtoReflect.Descriptor instead.
 func (*GetVolumeGroupSnapshotRequest) Descriptor() ([]byte, []int) {
-	return file_csi_proto_rawDescGZIP(), []int{82}
+	return file_csi_proto_rawDescGZIP(), []int{96}
 }
 
 func (x *GetVolumeGroupSnapshotRequest) GetGroupSnapshotId() string {
@@ -6519,7 +7436,7 @@ type GetVolumeGroupSnapshotResponse struct {
 
 func (x *GetVolumeGroupSnapshotResponse) Reset() {
 	*x = GetVolumeGroupSnapshotResponse{}
-	mi := &file_csi_proto_msgTypes[83]
+	mi := &file_csi_proto_msgTypes[97]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -6531,7 +7448,7 @@ func (x *GetVolumeGroupSnapshotResponse) String() string {
 func (*GetVolumeGroupSnapshotResponse) ProtoMessage() {}
 
 func (x *GetVolumeGroupSnapshotResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_csi_proto_msgTypes[83]
+	mi := &file_csi_proto_msgTypes[97]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -6544,7 +7461,7 @@ func (x *GetVolumeGroupSnapshotResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetVolumeGroupSnapshotResponse.ProtoReflect.Descriptor instead.
 func (*GetVolumeGroupSnapshotResponse) Descriptor() ([]byte, []int) {
-	return file_csi_proto_rawDescGZIP(), []int{83}
+	return file_csi_proto_rawDescGZIP(), []int{97}
 }
 
 func (x *GetVolumeGroupSnapshotResponse) GetGroupSnapshot() *VolumeGroupSnapshot {
@@ -6571,7 +7488,7 @@ type BlockMetadata struct {
 
 func (x *BlockMetadata) Reset() {
 	*x = BlockMetadata{}
-	mi := &file_csi_proto_msgTypes[84]
+	mi := &file_csi_proto_msgTypes[98]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -6583,7 +7500,7 @@ func (x *BlockMetadata) String() string {
 func (*BlockMetadata) ProtoMessage() {}
 
 func (x *BlockMetadata) ProtoReflect() protoreflect.Message {
-	mi := &file_csi_proto_msgTypes[84]
+	mi := &file_csi_proto_msgTypes[98]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -6596,7 +7513,7 @@ func (x *BlockMetadata) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use BlockMetadata.ProtoReflect.Descriptor instead.
 func (*BlockMetadata) Descriptor() ([]byte, []int) {
-	return file_csi_proto_rawDescGZIP(), []int{84}
+	return file_csi_proto_rawDescGZIP(), []int{98}
 }
 
 func (x *BlockMetadata) GetByteOffset() int64 {
@@ -6653,7 +7570,7 @@ type GetMetadataAllocatedRequest struct {
 
 func (x *GetMetadataAllocatedRequest) Reset() {
 	*x = GetMetadataAllocatedRequest{}
-	mi := &file_csi_proto_msgTypes[85]
+	mi := &file_csi_proto_msgTypes[99]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -6665,7 +7582,7 @@ func (x *GetMetadataAllocatedRequest) String() string {
 func (*GetMetadataAllocatedRequest) ProtoMessage() {}
 
 func (x *GetMetadataAllocatedRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_csi_proto_msgTypes[85]
+	mi := &file_csi_proto_msgTypes[99]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -6678,7 +7595,7 @@ func (x *GetMetadataAllocatedRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetMetadataAllocatedRequest.ProtoReflect.Descriptor instead.
 func (*GetMetadataAllocatedRequest) Descriptor() ([]byte, []int) {
-	return file_csi_proto_rawDescGZIP(), []int{85}
+	return file_csi_proto_rawDescGZIP(), []int{99}
 }
 
 func (x *GetMetadataAllocatedRequest) GetSnapshotId() string {
@@ -6746,7 +7663,7 @@ type GetMetadataAllocatedResponse struct {
 
 func (x *GetMetadataAllocatedResponse) Reset() {
 	*x = GetMetadataAllocatedResponse{}
-	mi := &file_csi_proto_msgTypes[86]
+	mi := &file_csi_proto_msgTypes[100]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -6758,7 +7675,7 @@ func (x *GetMetadataAllocatedResponse) String() string {
 func (*GetMetadataAllocatedResponse) ProtoMessage() {}
 
 func (x *GetMetadataAllocatedResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_csi_proto_msgTypes[86]
+	mi := &file_csi_proto_msgTypes[100]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -6771,7 +7688,7 @@ func (x *GetMetadataAllocatedResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetMetadataAllocatedResponse.ProtoReflect.Descriptor instead.
 func (*GetMetadataAllocatedResponse) Descriptor() ([]byte, []int) {
-	return file_csi_proto_rawDescGZIP(), []int{86}
+	return file_csi_proto_rawDescGZIP(), []int{100}
 }
 
 func (x *GetMetadataAllocatedResponse) GetBlockMetadataType() BlockMetadataType {
@@ -6838,7 +7755,7 @@ type GetMetadataDeltaRequest struct {
 
 func (x *GetMetadataDeltaRequest) Reset() {
 	*x = GetMetadataDeltaRequest{}
-	mi := &file_csi_proto_msgTypes[87]
+	mi := &file_csi_proto_msgTypes[101]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -6850,7 +7767,7 @@ func (x *GetMetadataDeltaRequest) String() string {
 func (*GetMetadataDeltaRequest) ProtoMessage() {}
 
 func (x *GetMetadataDeltaRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_csi_proto_msgTypes[87]
+	mi := &file_csi_proto_msgTypes[101]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -6863,7 +7780,7 @@ func (x *GetMetadataDeltaRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetMetadataDeltaRequest.ProtoReflect.Descriptor instead.
 func (*GetMetadataDeltaRequest) Descriptor() ([]byte, []int) {
-	return file_csi_proto_rawDescGZIP(), []int{87}
+	return file_csi_proto_rawDescGZIP(), []int{101}
 }
 
 func (x *GetMetadataDeltaRequest) GetBaseSnapshotId() string {
@@ -6939,7 +7856,7 @@ type GetMetadataDeltaResponse struct {
 
 func (x *GetMetadataDeltaResponse) Reset() {
 	*x = GetMetadataDeltaResponse{}
-	mi := &file_csi_proto_msgTypes[88]
+	mi := &file_csi_proto_msgTypes[102]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -6951,7 +7868,7 @@ func (x *GetMetadataDeltaResponse) String() string {
 func (*GetMetadataDeltaResponse) ProtoMessage() {}
 
 func (x *GetMetadataDeltaResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_csi_proto_msgTypes[88]
+	mi := &file_csi_proto_msgTypes[102]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -6964,7 +7881,7 @@ func (x *GetMetadataDeltaResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetMetadataDeltaResponse.ProtoReflect.Descriptor instead.
 func (*GetMetadataDeltaResponse) Descriptor() ([]byte, []int) {
-	return file_csi_proto_rawDescGZIP(), []int{88}
+	return file_csi_proto_rawDescGZIP(), []int{102}
 }
 
 func (x *GetMetadataDeltaResponse) GetBlockMetadataType() BlockMetadataType {
@@ -6997,7 +7914,7 @@ type PluginCapability_Service struct {
 
 func (x *PluginCapability_Service) Reset() {
 	*x = PluginCapability_Service{}
-	mi := &file_csi_proto_msgTypes[90]
+	mi := &file_csi_proto_msgTypes[104]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -7009,7 +7926,7 @@ func (x *PluginCapability_Service) String() string {
 func (*PluginCapability_Service) ProtoMessage() {}
 
 func (x *PluginCapability_Service) ProtoReflect() protoreflect.Message {
-	mi := &file_csi_proto_msgTypes[90]
+	mi := &file_csi_proto_msgTypes[104]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -7041,7 +7958,7 @@ type PluginCapability_VolumeExpansion struct {
 
 func (x *PluginCapability_VolumeExpansion) Reset() {
 	*x = PluginCapability_VolumeExpansion{}
-	mi := &file_csi_proto_msgTypes[91]
+	mi := &file_csi_proto_msgTypes[105]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -7053,7 +7970,7 @@ func (x *PluginCapability_VolumeExpansion) String() string {
 func (*PluginCapability_VolumeExpansion) ProtoMessage() {}
 
 func (x *PluginCapability_VolumeExpansion) ProtoReflect() protoreflect.Message {
-	mi := &file_csi_proto_msgTypes[91]
+	mi := &file_csi_proto_msgTypes[105]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -7089,7 +8006,7 @@ type VolumeContentSource_SnapshotSource struct {
 
 func (x *VolumeContentSource_SnapshotSource) Reset() {
 	*x = VolumeContentSource_SnapshotSource{}
-	mi := &file_csi_proto_msgTypes[95]
+	mi := &file_csi_proto_msgTypes[109]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -7101,7 +8018,7 @@ func (x *VolumeContentSource_SnapshotSource) String() string {
 func (*VolumeContentSource_SnapshotSource) ProtoMessage() {}
 
 func (x *VolumeContentSource_SnapshotSource) ProtoReflect() protoreflect.Message {
-	mi := &file_csi_proto_msgTypes[95]
+	mi := &file_csi_proto_msgTypes[109]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -7136,7 +8053,7 @@ type VolumeContentSource_VolumeSource struct {
 
 func (x *VolumeContentSource_VolumeSource) Reset() {
 	*x = VolumeContentSource_VolumeSource{}
-	mi := &file_csi_proto_msgTypes[96]
+	mi := &file_csi_proto_msgTypes[110]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -7148,7 +8065,7 @@ func (x *VolumeContentSource_VolumeSource) String() string {
 func (*VolumeContentSource_VolumeSource) ProtoMessage() {}
 
 func (x *VolumeContentSource_VolumeSource) ProtoReflect() protoreflect.Message {
-	mi := &file_csi_proto_msgTypes[96]
+	mi := &file_csi_proto_msgTypes[110]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -7180,7 +8097,7 @@ type VolumeCapability_BlockVolume struct {
 
 func (x *VolumeCapability_BlockVolume) Reset() {
 	*x = VolumeCapability_BlockVolume{}
-	mi := &file_csi_proto_msgTypes[97]
+	mi := &file_csi_proto_msgTypes[111]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -7192,7 +8109,7 @@ func (x *VolumeCapability_BlockVolume) String() string {
 func (*VolumeCapability_BlockVolume) ProtoMessage() {}
 
 func (x *VolumeCapability_BlockVolume) ProtoReflect() protoreflect.Message {
-	mi := &file_csi_proto_msgTypes[97]
+	mi := &file_csi_proto_msgTypes[111]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -7238,7 +8155,7 @@ type VolumeCapability_MountVolume struct {
 
 func (x *VolumeCapability_MountVolume) Reset() {
 	*x = VolumeCapability_MountVolume{}
-	mi := &file_csi_proto_msgTypes[98]
+	mi := &file_csi_proto_msgTypes[112]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -7250,7 +8167,7 @@ func (x *VolumeCapability_MountVolume) String() string {
 func (*VolumeCapability_MountVolume) ProtoMessage() {}
 
 func (x *VolumeCapability_MountVolume) ProtoReflect() protoreflect.Message {
-	mi := &file_csi_proto_msgTypes[98]
+	mi := &file_csi_proto_msgTypes[112]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -7298,7 +8215,7 @@ type VolumeCapability_AccessMode struct {
 
 func (x *VolumeCapability_AccessMode) Reset() {
 	*x = VolumeCapability_AccessMode{}
-	mi := &file_csi_proto_msgTypes[99]
+	mi := &file_csi_proto_msgTypes[113]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -7310,7 +8227,7 @@ func (x *VolumeCapability_AccessMode) String() string {
 func (*VolumeCapability_AccessMode) ProtoMessage() {}
 
 func (x *VolumeCapability_AccessMode) ProtoReflect() protoreflect.Message {
-	mi := &file_csi_proto_msgTypes[99]
+	mi := &file_csi_proto_msgTypes[113]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -7353,7 +8270,7 @@ type ValidateVolumeCapabilitiesResponse_Confirmed struct {
 
 func (x *ValidateVolumeCapabilitiesResponse_Confirmed) Reset() {
 	*x = ValidateVolumeCapabilitiesResponse_Confirmed{}
-	mi := &file_csi_proto_msgTypes[111]
+	mi := &file_csi_proto_msgTypes[125]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -7365,7 +8282,7 @@ func (x *ValidateVolumeCapabilitiesResponse_Confirmed) String() string {
 func (*ValidateVolumeCapabilitiesResponse_Confirmed) ProtoMessage() {}
 
 func (x *ValidateVolumeCapabilitiesResponse_Confirmed) ProtoReflect() protoreflect.Message {
-	mi := &file_csi_proto_msgTypes[111]
+	mi := &file_csi_proto_msgTypes[125]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -7428,7 +8345,7 @@ type ListVolumesResponse_VolumeStatus struct {
 
 func (x *ListVolumesResponse_VolumeStatus) Reset() {
 	*x = ListVolumesResponse_VolumeStatus{}
-	mi := &file_csi_proto_msgTypes[115]
+	mi := &file_csi_proto_msgTypes[129]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -7440,7 +8357,7 @@ func (x *ListVolumesResponse_VolumeStatus) String() string {
 func (*ListVolumesResponse_VolumeStatus) ProtoMessage() {}
 
 func (x *ListVolumesResponse_VolumeStatus) ProtoReflect() protoreflect.Message {
-	mi := &file_csi_proto_msgTypes[115]
+	mi := &file_csi_proto_msgTypes[129]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -7477,7 +8394,7 @@ type ListVolumesResponse_Entry struct {
 
 func (x *ListVolumesResponse_Entry) Reset() {
 	*x = ListVolumesResponse_Entry{}
-	mi := &file_csi_proto_msgTypes[116]
+	mi := &file_csi_proto_msgTypes[130]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -7489,7 +8406,7 @@ func (x *ListVolumesResponse_Entry) String() string {
 func (*ListVolumesResponse_Entry) ProtoMessage() {}
 
 func (x *ListVolumesResponse_Entry) ProtoReflect() protoreflect.Message {
-	mi := &file_csi_proto_msgTypes[116]
+	mi := &file_csi_proto_msgTypes[130]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -7541,7 +8458,7 @@ type VolumeHealth_VolumeHealthEntry struct {
 
 func (x *VolumeHealth_VolumeHealthEntry) Reset() {
 	*x = VolumeHealth_VolumeHealthEntry{}
-	mi := &file_csi_proto_msgTypes[118]
+	mi := &file_csi_proto_msgTypes[132]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -7553,7 +8470,7 @@ func (x *VolumeHealth_VolumeHealthEntry) String() string {
 func (*VolumeHealth_VolumeHealthEntry) ProtoMessage() {}
 
 func (x *VolumeHealth_VolumeHealthEntry) ProtoReflect() protoreflect.Message {
-	mi := &file_csi_proto_msgTypes[118]
+	mi := &file_csi_proto_msgTypes[132]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -7606,7 +8523,7 @@ type ControllerGetVolumeResponse_VolumeStatus struct {
 
 func (x *ControllerGetVolumeResponse_VolumeStatus) Reset() {
 	*x = ControllerGetVolumeResponse_VolumeStatus{}
-	mi := &file_csi_proto_msgTypes[120]
+	mi := &file_csi_proto_msgTypes[134]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -7618,7 +8535,7 @@ func (x *ControllerGetVolumeResponse_VolumeStatus) String() string {
 func (*ControllerGetVolumeResponse_VolumeStatus) ProtoMessage() {}
 
 func (x *ControllerGetVolumeResponse_VolumeStatus) ProtoReflect() protoreflect.Message {
-	mi := &file_csi_proto_msgTypes[120]
+	mi := &file_csi_proto_msgTypes[134]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -7654,7 +8571,7 @@ type ControllerGetNodeInfoResponse_PublishedVolume struct {
 
 func (x *ControllerGetNodeInfoResponse_PublishedVolume) Reset() {
 	*x = ControllerGetNodeInfoResponse_PublishedVolume{}
-	mi := &file_csi_proto_msgTypes[123]
+	mi := &file_csi_proto_msgTypes[137]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -7666,7 +8583,7 @@ func (x *ControllerGetNodeInfoResponse_PublishedVolume) String() string {
 func (*ControllerGetNodeInfoResponse_PublishedVolume) ProtoMessage() {}
 
 func (x *ControllerGetNodeInfoResponse_PublishedVolume) ProtoReflect() protoreflect.Message {
-	mi := &file_csi_proto_msgTypes[123]
+	mi := &file_csi_proto_msgTypes[137]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -7698,7 +8615,7 @@ type ControllerServiceCapability_RPC struct {
 
 func (x *ControllerServiceCapability_RPC) Reset() {
 	*x = ControllerServiceCapability_RPC{}
-	mi := &file_csi_proto_msgTypes[125]
+	mi := &file_csi_proto_msgTypes[139]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -7710,7 +8627,7 @@ func (x *ControllerServiceCapability_RPC) String() string {
 func (*ControllerServiceCapability_RPC) ProtoMessage() {}
 
 func (x *ControllerServiceCapability_RPC) ProtoReflect() protoreflect.Message {
-	mi := &file_csi_proto_msgTypes[125]
+	mi := &file_csi_proto_msgTypes[139]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -7742,7 +8659,7 @@ type ListSnapshotsResponse_Entry struct {
 
 func (x *ListSnapshotsResponse_Entry) Reset() {
 	*x = ListSnapshotsResponse_Entry{}
-	mi := &file_csi_proto_msgTypes[130]
+	mi := &file_csi_proto_msgTypes[144]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -7754,7 +8671,7 @@ func (x *ListSnapshotsResponse_Entry) String() string {
 func (*ListSnapshotsResponse_Entry) ProtoMessage() {}
 
 func (x *ListSnapshotsResponse_Entry) ProtoReflect() protoreflect.Message {
-	mi := &file_csi_proto_msgTypes[130]
+	mi := &file_csi_proto_msgTypes[144]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -7800,7 +8717,7 @@ type NodeGetStorageHealthResponse_StorageBackendHealth struct {
 
 func (x *NodeGetStorageHealthResponse_StorageBackendHealth) Reset() {
 	*x = NodeGetStorageHealthResponse_StorageBackendHealth{}
-	mi := &file_csi_proto_msgTypes[140]
+	mi := &file_csi_proto_msgTypes[166]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -7812,7 +8729,7 @@ func (x *NodeGetStorageHealthResponse_StorageBackendHealth) String() string {
 func (*NodeGetStorageHealthResponse_StorageBackendHealth) ProtoMessage() {}
 
 func (x *NodeGetStorageHealthResponse_StorageBackendHealth) ProtoReflect() protoreflect.Message {
-	mi := &file_csi_proto_msgTypes[140]
+	mi := &file_csi_proto_msgTypes[166]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -7825,7 +8742,7 @@ func (x *NodeGetStorageHealthResponse_StorageBackendHealth) ProtoReflect() proto
 
 // Deprecated: Use NodeGetStorageHealthResponse_StorageBackendHealth.ProtoReflect.Descriptor instead.
 func (*NodeGetStorageHealthResponse_StorageBackendHealth) Descriptor() ([]byte, []int) {
-	return file_csi_proto_rawDescGZIP(), []int{66, 0}
+	return file_csi_proto_rawDescGZIP(), []int{80, 0}
 }
 
 func (x *NodeGetStorageHealthResponse_StorageBackendHealth) GetStatus() StorageHealthErrorType {
@@ -7865,7 +8782,7 @@ type NodeServiceCapability_RPC struct {
 
 func (x *NodeServiceCapability_RPC) Reset() {
 	*x = NodeServiceCapability_RPC{}
-	mi := &file_csi_proto_msgTypes[141]
+	mi := &file_csi_proto_msgTypes[167]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -7877,7 +8794,7 @@ func (x *NodeServiceCapability_RPC) String() string {
 func (*NodeServiceCapability_RPC) ProtoMessage() {}
 
 func (x *NodeServiceCapability_RPC) ProtoReflect() protoreflect.Message {
-	mi := &file_csi_proto_msgTypes[141]
+	mi := &file_csi_proto_msgTypes[167]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -7890,7 +8807,7 @@ func (x *NodeServiceCapability_RPC) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use NodeServiceCapability_RPC.ProtoReflect.Descriptor instead.
 func (*NodeServiceCapability_RPC) Descriptor() ([]byte, []int) {
-	return file_csi_proto_rawDescGZIP(), []int{69, 0}
+	return file_csi_proto_rawDescGZIP(), []int{83, 0}
 }
 
 func (x *NodeServiceCapability_RPC) GetType() NodeServiceCapability_RPC_Type {
@@ -7909,7 +8826,7 @@ type GroupControllerServiceCapability_RPC struct {
 
 func (x *GroupControllerServiceCapability_RPC) Reset() {
 	*x = GroupControllerServiceCapability_RPC{}
-	mi := &file_csi_proto_msgTypes[143]
+	mi := &file_csi_proto_msgTypes[169]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -7921,7 +8838,7 @@ func (x *GroupControllerServiceCapability_RPC) String() string {
 func (*GroupControllerServiceCapability_RPC) ProtoMessage() {}
 
 func (x *GroupControllerServiceCapability_RPC) ProtoReflect() protoreflect.Message {
-	mi := &file_csi_proto_msgTypes[143]
+	mi := &file_csi_proto_msgTypes[169]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -7934,7 +8851,7 @@ func (x *GroupControllerServiceCapability_RPC) ProtoReflect() protoreflect.Messa
 
 // Deprecated: Use GroupControllerServiceCapability_RPC.ProtoReflect.Descriptor instead.
 func (*GroupControllerServiceCapability_RPC) Descriptor() ([]byte, []int) {
-	return file_csi_proto_rawDescGZIP(), []int{76, 0}
+	return file_csi_proto_rawDescGZIP(), []int{90, 0}
 }
 
 func (x *GroupControllerServiceCapability_RPC) GetType() GroupControllerServiceCapability_RPC_Type {
@@ -8072,7 +8989,7 @@ var File_csi_proto protoreflect.FileDescriptor
 
 const file_csi_proto_rawDesc = "" +
 	"\n" +
-	"\tcsi.proto\x12\x06csi.v1\x1a google/protobuf/descriptor.proto\x1a\x1fgoogle/protobuf/timestamp.proto\x1a\x1egoogle/protobuf/wrappers.proto\"\x16\n" +
+	"\tcsi.proto\x12\x06csi.v1\x1a google/protobuf/descriptor.proto\x1a\x1egoogle/protobuf/duration.proto\x1a\x1fgoogle/protobuf/timestamp.proto\x1a\x1egoogle/protobuf/wrappers.proto\"\x16\n" +
 	"\x14GetPluginInfoRequest\"\xd8\x01\n" +
 	"\x15GetPluginInfoResponse\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\x12%\n" +
@@ -8343,11 +9260,11 @@ const file_csi_proto_rawDesc = "" +
 	"\x13minimum_volume_size\x18\x03 \x01(\v2\x1b.google.protobuf.Int64ValueB\x03\xa0B\x01R\x11minimumVolumeSize\"\"\n" +
 	" ControllerGetCapabilitiesRequest\"l\n" +
 	"!ControllerGetCapabilitiesResponse\x12G\n" +
-	"\fcapabilities\x18\x01 \x03(\v2#.csi.v1.ControllerServiceCapabilityR\fcapabilities\"\xe4\x04\n" +
+	"\fcapabilities\x18\x01 \x03(\v2#.csi.v1.ControllerServiceCapabilityR\fcapabilities\"\x88\x06\n" +
 	"\x1bControllerServiceCapability\x12;\n" +
-	"\x03rpc\x18\x01 \x01(\v2'.csi.v1.ControllerServiceCapability.RPCH\x00R\x03rpc\x1a\xff\x03\n" +
+	"\x03rpc\x18\x01 \x01(\v2'.csi.v1.ControllerServiceCapability.RPCH\x00R\x03rpc\x1a\xa3\x05\n" +
 	"\x03RPC\x12@\n" +
-	"\x04type\x18\x01 \x01(\x0e2,.csi.v1.ControllerServiceCapability.RPC.TypeR\x04type\"\xb5\x03\n" +
+	"\x04type\x18\x01 \x01(\x0e2,.csi.v1.ControllerServiceCapability.RPC.TypeR\x04type\"\xd9\x04\n" +
 	"\x04Type\x12\v\n" +
 	"\aUNKNOWN\x10\x00\x12\x18\n" +
 	"\x14CREATE_DELETE_VOLUME\x10\x01\x12\x1c\n" +
@@ -8368,7 +9285,11 @@ const file_csi_proto_rawDesc = "" +
 	"\fGET_SNAPSHOT\x10\x0f\x1a\x03\xa0B\x01\x12\x1a\n" +
 	"\x11GET_VOLUME_HEALTH\x10\x10\x1a\x03\xa0B\x01\x12\x1b\n" +
 	"\x12LIST_VOLUME_HEALTH\x10\x11\x1a\x03\xa0B\x01\x12\x16\n" +
-	"\rGET_NODE_INFO\x10\x12\x1a\x03\xa0B\x01\"\x04\b\v\x10\vB\x06\n" +
+	"\rGET_NODE_INFO\x10\x12\x1a\x03\xa0B\x01\x12*\n" +
+	"!ENABLE_DISABLE_VOLUME_REPLICATION\x10\x13\x1a\x03\xa0B\x01\x12)\n" +
+	" GET_REPLICATION_DESTINATION_INFO\x10\x14\x1a\x03\xa0B\x01\x12%\n" +
+	"\x1cPROMOTE_DEMOTE_RESYNC_VOLUME\x10\x15\x1a\x03\xa0B\x01\x12$\n" +
+	"\x1bGET_VOLUME_REPLICATION_INFO\x10\x16\x1a\x03\xa0B\x01\"\x04\b\v\x10\vB\x06\n" +
 	"\x04type\"\xcb\x03\n" +
 	"\x15CreateSnapshotRequest\x12(\n" +
 	"\x10source_volume_id\x18\x01 \x01(\tR\x0esourceVolumeId\x12\x12\n" +
@@ -8441,7 +9362,104 @@ const file_csi_proto_rawDesc = "" +
 	"\x05value\x18\x02 \x01(\tR\x05value:\x028\x01\"\x7f\n" +
 	"\x1eControllerExpandVolumeResponse\x12%\n" +
 	"\x0ecapacity_bytes\x18\x01 \x01(\x03R\rcapacityBytes\x126\n" +
-	"\x17node_expansion_required\x18\x02 \x01(\bR\x15nodeExpansionRequired\"\xf0\x04\n" +
+	"\x17node_expansion_required\x18\x02 \x01(\bR\x15nodeExpansionRequired\"\x9d\x03\n" +
+	"\x1eEnableVolumeReplicationRequest\x12\x1b\n" +
+	"\tvolume_id\x18\x01 \x01(\tR\bvolumeId\x12V\n" +
+	"\n" +
+	"parameters\x18\x02 \x03(\v26.csi.v1.EnableVolumeReplicationRequest.ParametersEntryR\n" +
+	"parameters\x12R\n" +
+	"\asecrets\x18\x03 \x03(\v23.csi.v1.EnableVolumeReplicationRequest.SecretsEntryB\x03\x98B\x01R\asecrets\x122\n" +
+	"\x15destination_volume_id\x18\x04 \x01(\tR\x13destinationVolumeId\x1a=\n" +
+	"\x0fParametersEntry\x12\x10\n" +
+	"\x03key\x18\x01 \x01(\tR\x03key\x12\x14\n" +
+	"\x05value\x18\x02 \x01(\tR\x05value:\x028\x01\x1a:\n" +
+	"\fSecretsEntry\x12\x10\n" +
+	"\x03key\x18\x01 \x01(\tR\x03key\x12\x14\n" +
+	"\x05value\x18\x02 \x01(\tR\x05value:\x028\x01:\x03\xa0B\x01\"&\n" +
+	"\x1fEnableVolumeReplicationResponse:\x03\xa0B\x01\"\xa0\x03\n" +
+	"\x1fDisableVolumeReplicationRequest\x12\x1b\n" +
+	"\tvolume_id\x18\x01 \x01(\tR\bvolumeId\x12W\n" +
+	"\n" +
+	"parameters\x18\x02 \x03(\v27.csi.v1.DisableVolumeReplicationRequest.ParametersEntryR\n" +
+	"parameters\x12S\n" +
+	"\asecrets\x18\x03 \x03(\v24.csi.v1.DisableVolumeReplicationRequest.SecretsEntryB\x03\x98B\x01R\asecrets\x122\n" +
+	"\x15destination_volume_id\x18\x04 \x01(\tR\x13destinationVolumeId\x1a=\n" +
+	"\x0fParametersEntry\x12\x10\n" +
+	"\x03key\x18\x01 \x01(\tR\x03key\x12\x14\n" +
+	"\x05value\x18\x02 \x01(\tR\x05value:\x028\x01\x1a:\n" +
+	"\fSecretsEntry\x12\x10\n" +
+	"\x03key\x18\x01 \x01(\tR\x03key\x12\x14\n" +
+	"\x05value\x18\x02 \x01(\tR\x05value:\x028\x01:\x03\xa0B\x01\"'\n" +
+	" DisableVolumeReplicationResponse:\x03\xa0B\x01\"\xe1\x02\n" +
+	"\x14PromoteVolumeRequest\x12\x1b\n" +
+	"\tvolume_id\x18\x01 \x01(\tR\bvolumeId\x12L\n" +
+	"\n" +
+	"parameters\x18\x02 \x03(\v2,.csi.v1.PromoteVolumeRequest.ParametersEntryR\n" +
+	"parameters\x12H\n" +
+	"\asecrets\x18\x03 \x03(\v2).csi.v1.PromoteVolumeRequest.SecretsEntryB\x03\x98B\x01R\asecrets\x12\x14\n" +
+	"\x05force\x18\x04 \x01(\bR\x05force\x1a=\n" +
+	"\x0fParametersEntry\x12\x10\n" +
+	"\x03key\x18\x01 \x01(\tR\x03key\x12\x14\n" +
+	"\x05value\x18\x02 \x01(\tR\x05value:\x028\x01\x1a:\n" +
+	"\fSecretsEntry\x12\x10\n" +
+	"\x03key\x18\x01 \x01(\tR\x03key\x12\x14\n" +
+	"\x05value\x18\x02 \x01(\tR\x05value:\x028\x01:\x03\xa0B\x01\"\x1c\n" +
+	"\x15PromoteVolumeResponse:\x03\xa0B\x01\"\xde\x02\n" +
+	"\x13DemoteVolumeRequest\x12\x1b\n" +
+	"\tvolume_id\x18\x01 \x01(\tR\bvolumeId\x12K\n" +
+	"\n" +
+	"parameters\x18\x02 \x03(\v2+.csi.v1.DemoteVolumeRequest.ParametersEntryR\n" +
+	"parameters\x12G\n" +
+	"\asecrets\x18\x03 \x03(\v2(.csi.v1.DemoteVolumeRequest.SecretsEntryB\x03\x98B\x01R\asecrets\x12\x14\n" +
+	"\x05force\x18\x04 \x01(\bR\x05force\x1a=\n" +
+	"\x0fParametersEntry\x12\x10\n" +
+	"\x03key\x18\x01 \x01(\tR\x03key\x12\x14\n" +
+	"\x05value\x18\x02 \x01(\tR\x05value:\x028\x01\x1a:\n" +
+	"\fSecretsEntry\x12\x10\n" +
+	"\x03key\x18\x01 \x01(\tR\x03key\x12\x14\n" +
+	"\x05value\x18\x02 \x01(\tR\x05value:\x028\x01:\x03\xa0B\x01\"\x1b\n" +
+	"\x14DemoteVolumeResponse:\x03\xa0B\x01\"\x92\x03\n" +
+	"\x13ResyncVolumeRequest\x12\x1b\n" +
+	"\tvolume_id\x18\x01 \x01(\tR\bvolumeId\x12K\n" +
+	"\n" +
+	"parameters\x18\x02 \x03(\v2+.csi.v1.ResyncVolumeRequest.ParametersEntryR\n" +
+	"parameters\x12G\n" +
+	"\asecrets\x18\x03 \x03(\v2(.csi.v1.ResyncVolumeRequest.SecretsEntryB\x03\x98B\x01R\asecrets\x122\n" +
+	"\x15destination_volume_id\x18\x04 \x01(\tR\x13destinationVolumeId\x12\x14\n" +
+	"\x05force\x18\x05 \x01(\bR\x05force\x1a=\n" +
+	"\x0fParametersEntry\x12\x10\n" +
+	"\x03key\x18\x01 \x01(\tR\x03key\x12\x14\n" +
+	"\x05value\x18\x02 \x01(\tR\x05value:\x028\x01\x1a:\n" +
+	"\fSecretsEntry\x12\x10\n" +
+	"\x03key\x18\x01 \x01(\tR\x03key\x12\x14\n" +
+	"\x05value\x18\x02 \x01(\tR\x05value:\x028\x01:\x03\xa0B\x01\"1\n" +
+	"\x14ResyncVolumeResponse\x12\x14\n" +
+	"\x05ready\x18\x01 \x01(\bR\x05ready:\x03\xa0B\x01\"\xd4\x01\n" +
+	"\x1fGetVolumeReplicationInfoRequest\x12\x1b\n" +
+	"\tvolume_id\x18\x01 \x01(\tR\bvolumeId\x12S\n" +
+	"\asecrets\x18\x02 \x03(\v24.csi.v1.GetVolumeReplicationInfoRequest.SecretsEntryB\x03\x98B\x01R\asecrets\x1a:\n" +
+	"\fSecretsEntry\x12\x10\n" +
+	"\x03key\x18\x01 \x01(\tR\x03key\x12\x14\n" +
+	"\x05value\x18\x02 \x01(\tR\x05value:\x028\x01:\x03\xa0B\x01\"\x9d\x03\n" +
+	" GetVolumeReplicationInfoResponse\x12@\n" +
+	"\x0elast_sync_time\x18\x01 \x01(\v2\x1a.google.protobuf.TimestampR\flastSyncTime\x12G\n" +
+	"\x12last_sync_duration\x18\x02 \x01(\v2\x19.google.protobuf.DurationR\x10lastSyncDuration\x12&\n" +
+	"\x0flast_sync_bytes\x18\x03 \x01(\x03R\rlastSyncBytes\x12R\n" +
+	"\x06status\x18\x04 \x01(\x0e2:.csi.v1.GetVolumeReplicationInfoResponse.ReplicationStatusR\x06status\x12%\n" +
+	"\x0estatus_message\x18\x05 \x01(\tR\rstatusMessage\"F\n" +
+	"\x11ReplicationStatus\x12\v\n" +
+	"\aUNKNOWN\x10\x00\x12\v\n" +
+	"\aHEALTHY\x10\x01\x12\f\n" +
+	"\bDEGRADED\x10\x02\x12\t\n" +
+	"\x05ERROR\x10\x03:\x03\xa0B\x01\"\xde\x01\n" +
+	"$GetReplicationDestinationInfoRequest\x12\x1b\n" +
+	"\tvolume_id\x18\x01 \x01(\tR\bvolumeId\x12X\n" +
+	"\asecrets\x18\x02 \x03(\v29.csi.v1.GetReplicationDestinationInfoRequest.SecretsEntryB\x03\x98B\x01R\asecrets\x1a:\n" +
+	"\fSecretsEntry\x12\x10\n" +
+	"\x03key\x18\x01 \x01(\tR\x03key\x12\x14\n" +
+	"\x05value\x18\x02 \x01(\tR\x05value:\x028\x01:\x03\xa0B\x01\"I\n" +
+	"%GetReplicationDestinationInfoResponse\x12\x1b\n" +
+	"\tvolume_id\x18\x01 \x01(\tR\bvolumeId:\x03\xa0B\x01\"\xf0\x04\n" +
 	"\x16NodeStageVolumeRequest\x12\x1b\n" +
 	"\tvolume_id\x18\x01 \x01(\tR\bvolumeId\x12[\n" +
 	"\x0fpublish_context\x18\x02 \x03(\v22.csi.v1.NodeStageVolumeRequest.PublishContextEntryR\x0epublishContext\x12.\n" +
@@ -8658,7 +9676,7 @@ const file_csi_proto_rawDesc = "" +
 	"\bIdentity\x12N\n" +
 	"\rGetPluginInfo\x12\x1c.csi.v1.GetPluginInfoRequest\x1a\x1d.csi.v1.GetPluginInfoResponse\"\x00\x12f\n" +
 	"\x15GetPluginCapabilities\x12$.csi.v1.GetPluginCapabilitiesRequest\x1a%.csi.v1.GetPluginCapabilitiesResponse\"\x00\x126\n" +
-	"\x05Probe\x12\x14.csi.v1.ProbeRequest\x1a\x15.csi.v1.ProbeResponse\"\x002\xe1\r\n" +
+	"\x05Probe\x12\x14.csi.v1.ProbeRequest\x1a\x15.csi.v1.ProbeResponse\"\x002\xb1\x13\n" +
 	"\n" +
 	"Controller\x12K\n" +
 	"\fCreateVolume\x12\x1b.csi.v1.CreateVolumeRequest\x1a\x1c.csi.v1.CreateVolumeResponse\"\x00\x12K\n" +
@@ -8678,7 +9696,14 @@ const file_csi_proto_rawDesc = "" +
 	"\x16ControllerExpandVolume\x12%.csi.v1.ControllerExpandVolumeRequest\x1a&.csi.v1.ControllerExpandVolumeResponse\"\x00\x12c\n" +
 	"\x13ControllerGetVolume\x12\".csi.v1.ControllerGetVolumeRequest\x1a#.csi.v1.ControllerGetVolumeResponse\"\x03\xa0B\x01\x12i\n" +
 	"\x16ControllerModifyVolume\x12%.csi.v1.ControllerModifyVolumeRequest\x1a&.csi.v1.ControllerModifyVolumeResponse\"\x00\x12i\n" +
-	"\x15ControllerGetNodeInfo\x12$.csi.v1.ControllerGetNodeInfoRequest\x1a%.csi.v1.ControllerGetNodeInfoResponse\"\x03\xa0B\x012\xe8\x03\n" +
+	"\x15ControllerGetNodeInfo\x12$.csi.v1.ControllerGetNodeInfoRequest\x1a%.csi.v1.ControllerGetNodeInfoResponse\"\x03\xa0B\x01\x12o\n" +
+	"\x17EnableVolumeReplication\x12&.csi.v1.EnableVolumeReplicationRequest\x1a'.csi.v1.EnableVolumeReplicationResponse\"\x03\xa0B\x01\x12r\n" +
+	"\x18DisableVolumeReplication\x12'.csi.v1.DisableVolumeReplicationRequest\x1a(.csi.v1.DisableVolumeReplicationResponse\"\x03\xa0B\x01\x12r\n" +
+	"\x18GetVolumeReplicationInfo\x12'.csi.v1.GetVolumeReplicationInfoRequest\x1a(.csi.v1.GetVolumeReplicationInfoResponse\"\x03\xa0B\x01\x12\x81\x01\n" +
+	"\x1dGetReplicationDestinationInfo\x12,.csi.v1.GetReplicationDestinationInfoRequest\x1a-.csi.v1.GetReplicationDestinationInfoResponse\"\x03\xa0B\x01\x12Q\n" +
+	"\rPromoteVolume\x12\x1c.csi.v1.PromoteVolumeRequest\x1a\x1d.csi.v1.PromoteVolumeResponse\"\x03\xa0B\x01\x12N\n" +
+	"\fDemoteVolume\x12\x1b.csi.v1.DemoteVolumeRequest\x1a\x1c.csi.v1.DemoteVolumeResponse\"\x03\xa0B\x01\x12N\n" +
+	"\fResyncVolume\x12\x1b.csi.v1.ResyncVolumeRequest\x1a\x1c.csi.v1.ResyncVolumeResponse\"\x03\xa0B\x012\xe8\x03\n" +
 	"\x0fGroupController\x12\x81\x01\n" +
 	"\x1eGroupControllerGetCapabilities\x12-.csi.v1.GroupControllerGetCapabilitiesRequest\x1a..csi.v1.GroupControllerGetCapabilitiesResponse\"\x00\x12r\n" +
 	"\x19CreateVolumeGroupSnapshot\x12(.csi.v1.CreateVolumeGroupSnapshotRequest\x1a).csi.v1.CreateVolumeGroupSnapshotResponse\"\x00\x12r\n" +
@@ -8721,388 +9746,445 @@ func file_csi_proto_rawDescGZIP() []byte {
 	return file_csi_proto_rawDescData
 }
 
-var file_csi_proto_enumTypes = make([]protoimpl.EnumInfo, 11)
-var file_csi_proto_msgTypes = make([]protoimpl.MessageInfo, 150)
+var file_csi_proto_enumTypes = make([]protoimpl.EnumInfo, 12)
+var file_csi_proto_msgTypes = make([]protoimpl.MessageInfo, 176)
 var file_csi_proto_goTypes = []any{
-	(VolumeHealthErrorType)(0),                           // 0: csi.v1.VolumeHealthErrorType
-	(StorageHealthErrorType)(0),                          // 1: csi.v1.StorageHealthErrorType
-	(BlockMetadataType)(0),                               // 2: csi.v1.BlockMetadataType
-	(PluginCapability_Service_Type)(0),                   // 3: csi.v1.PluginCapability.Service.Type
-	(PluginCapability_VolumeExpansion_Type)(0),           // 4: csi.v1.PluginCapability.VolumeExpansion.Type
-	(VolumeCapability_AccessMode_Mode)(0),                // 5: csi.v1.VolumeCapability.AccessMode.Mode
-	(ControllerUnpublishVolumeRequest_Reason)(0),         // 6: csi.v1.ControllerUnpublishVolumeRequest.Reason
-	(ControllerServiceCapability_RPC_Type)(0),            // 7: csi.v1.ControllerServiceCapability.RPC.Type
-	(VolumeUsage_Unit)(0),                                // 8: csi.v1.VolumeUsage.Unit
-	(NodeServiceCapability_RPC_Type)(0),                  // 9: csi.v1.NodeServiceCapability.RPC.Type
-	(GroupControllerServiceCapability_RPC_Type)(0),       // 10: csi.v1.GroupControllerServiceCapability.RPC.Type
-	(*GetPluginInfoRequest)(nil),                         // 11: csi.v1.GetPluginInfoRequest
-	(*GetPluginInfoResponse)(nil),                        // 12: csi.v1.GetPluginInfoResponse
-	(*GetPluginCapabilitiesRequest)(nil),                 // 13: csi.v1.GetPluginCapabilitiesRequest
-	(*GetPluginCapabilitiesResponse)(nil),                // 14: csi.v1.GetPluginCapabilitiesResponse
-	(*PluginCapability)(nil),                             // 15: csi.v1.PluginCapability
-	(*ProbeRequest)(nil),                                 // 16: csi.v1.ProbeRequest
-	(*ProbeResponse)(nil),                                // 17: csi.v1.ProbeResponse
-	(*CreateVolumeRequest)(nil),                          // 18: csi.v1.CreateVolumeRequest
-	(*VolumeContentSource)(nil),                          // 19: csi.v1.VolumeContentSource
-	(*CreateVolumeResponse)(nil),                         // 20: csi.v1.CreateVolumeResponse
-	(*VolumeCapability)(nil),                             // 21: csi.v1.VolumeCapability
-	(*CapacityRange)(nil),                                // 22: csi.v1.CapacityRange
-	(*Volume)(nil),                                       // 23: csi.v1.Volume
-	(*TopologyRequirement)(nil),                          // 24: csi.v1.TopologyRequirement
-	(*Topology)(nil),                                     // 25: csi.v1.Topology
-	(*DeleteVolumeRequest)(nil),                          // 26: csi.v1.DeleteVolumeRequest
-	(*DeleteVolumeResponse)(nil),                         // 27: csi.v1.DeleteVolumeResponse
-	(*ControllerPublishVolumeRequest)(nil),               // 28: csi.v1.ControllerPublishVolumeRequest
-	(*ControllerPublishVolumeResponse)(nil),              // 29: csi.v1.ControllerPublishVolumeResponse
-	(*ControllerUnpublishVolumeRequest)(nil),             // 30: csi.v1.ControllerUnpublishVolumeRequest
-	(*ControllerUnpublishVolumeResponse)(nil),            // 31: csi.v1.ControllerUnpublishVolumeResponse
-	(*ValidateVolumeCapabilitiesRequest)(nil),            // 32: csi.v1.ValidateVolumeCapabilitiesRequest
-	(*ValidateVolumeCapabilitiesResponse)(nil),           // 33: csi.v1.ValidateVolumeCapabilitiesResponse
-	(*ListVolumesRequest)(nil),                           // 34: csi.v1.ListVolumesRequest
-	(*ListVolumesResponse)(nil),                          // 35: csi.v1.ListVolumesResponse
-	(*ControllerListVolumeHealthRequest)(nil),            // 36: csi.v1.ControllerListVolumeHealthRequest
-	(*ControllerListVolumeHealthResponse)(nil),           // 37: csi.v1.ControllerListVolumeHealthResponse
-	(*VolumeHealth)(nil),                                 // 38: csi.v1.VolumeHealth
-	(*ControllerGetVolumeHealthRequest)(nil),             // 39: csi.v1.ControllerGetVolumeHealthRequest
-	(*ControllerGetVolumeHealthResponse)(nil),            // 40: csi.v1.ControllerGetVolumeHealthResponse
-	(*ControllerGetVolumeRequest)(nil),                   // 41: csi.v1.ControllerGetVolumeRequest
-	(*ControllerGetVolumeResponse)(nil),                  // 42: csi.v1.ControllerGetVolumeResponse
-	(*ControllerModifyVolumeRequest)(nil),                // 43: csi.v1.ControllerModifyVolumeRequest
-	(*ControllerModifyVolumeResponse)(nil),               // 44: csi.v1.ControllerModifyVolumeResponse
-	(*ControllerGetNodeInfoRequest)(nil),                 // 45: csi.v1.ControllerGetNodeInfoRequest
-	(*ControllerGetNodeInfoResponse)(nil),                // 46: csi.v1.ControllerGetNodeInfoResponse
-	(*GetCapacityRequest)(nil),                           // 47: csi.v1.GetCapacityRequest
-	(*GetCapacityResponse)(nil),                          // 48: csi.v1.GetCapacityResponse
-	(*ControllerGetCapabilitiesRequest)(nil),             // 49: csi.v1.ControllerGetCapabilitiesRequest
-	(*ControllerGetCapabilitiesResponse)(nil),            // 50: csi.v1.ControllerGetCapabilitiesResponse
-	(*ControllerServiceCapability)(nil),                  // 51: csi.v1.ControllerServiceCapability
-	(*CreateSnapshotRequest)(nil),                        // 52: csi.v1.CreateSnapshotRequest
-	(*CreateSnapshotResponse)(nil),                       // 53: csi.v1.CreateSnapshotResponse
-	(*Snapshot)(nil),                                     // 54: csi.v1.Snapshot
-	(*DeleteSnapshotRequest)(nil),                        // 55: csi.v1.DeleteSnapshotRequest
-	(*DeleteSnapshotResponse)(nil),                       // 56: csi.v1.DeleteSnapshotResponse
-	(*ListSnapshotsRequest)(nil),                         // 57: csi.v1.ListSnapshotsRequest
-	(*ListSnapshotsResponse)(nil),                        // 58: csi.v1.ListSnapshotsResponse
-	(*GetSnapshotRequest)(nil),                           // 59: csi.v1.GetSnapshotRequest
-	(*GetSnapshotResponse)(nil),                          // 60: csi.v1.GetSnapshotResponse
-	(*ControllerExpandVolumeRequest)(nil),                // 61: csi.v1.ControllerExpandVolumeRequest
-	(*ControllerExpandVolumeResponse)(nil),               // 62: csi.v1.ControllerExpandVolumeResponse
-	(*NodeStageVolumeRequest)(nil),                       // 63: csi.v1.NodeStageVolumeRequest
-	(*NodeStageVolumeResponse)(nil),                      // 64: csi.v1.NodeStageVolumeResponse
-	(*NodeUnstageVolumeRequest)(nil),                     // 65: csi.v1.NodeUnstageVolumeRequest
-	(*NodeUnstageVolumeResponse)(nil),                    // 66: csi.v1.NodeUnstageVolumeResponse
-	(*NodePublishVolumeRequest)(nil),                     // 67: csi.v1.NodePublishVolumeRequest
-	(*NodePublishVolumeResponse)(nil),                    // 68: csi.v1.NodePublishVolumeResponse
-	(*NodeUnpublishVolumeRequest)(nil),                   // 69: csi.v1.NodeUnpublishVolumeRequest
-	(*NodeUnpublishVolumeResponse)(nil),                  // 70: csi.v1.NodeUnpublishVolumeResponse
-	(*NodeGetVolumeStatsRequest)(nil),                    // 71: csi.v1.NodeGetVolumeStatsRequest
-	(*NodeGetVolumeStatsResponse)(nil),                   // 72: csi.v1.NodeGetVolumeStatsResponse
-	(*VolumeUsage)(nil),                                  // 73: csi.v1.VolumeUsage
-	(*NodeGetVolumeHealthRequest)(nil),                   // 74: csi.v1.NodeGetVolumeHealthRequest
-	(*NodeGetVolumeHealthResponse)(nil),                  // 75: csi.v1.NodeGetVolumeHealthResponse
-	(*NodeGetStorageHealthRequest)(nil),                  // 76: csi.v1.NodeGetStorageHealthRequest
-	(*NodeGetStorageHealthResponse)(nil),                 // 77: csi.v1.NodeGetStorageHealthResponse
-	(*NodeGetCapabilitiesRequest)(nil),                   // 78: csi.v1.NodeGetCapabilitiesRequest
-	(*NodeGetCapabilitiesResponse)(nil),                  // 79: csi.v1.NodeGetCapabilitiesResponse
-	(*NodeServiceCapability)(nil),                        // 80: csi.v1.NodeServiceCapability
-	(*NodeGetInfoRequest)(nil),                           // 81: csi.v1.NodeGetInfoRequest
-	(*NodeGetInfoResponse)(nil),                          // 82: csi.v1.NodeGetInfoResponse
-	(*NodeExpandVolumeRequest)(nil),                      // 83: csi.v1.NodeExpandVolumeRequest
-	(*NodeExpandVolumeResponse)(nil),                     // 84: csi.v1.NodeExpandVolumeResponse
-	(*GroupControllerGetCapabilitiesRequest)(nil),        // 85: csi.v1.GroupControllerGetCapabilitiesRequest
-	(*GroupControllerGetCapabilitiesResponse)(nil),       // 86: csi.v1.GroupControllerGetCapabilitiesResponse
-	(*GroupControllerServiceCapability)(nil),             // 87: csi.v1.GroupControllerServiceCapability
-	(*CreateVolumeGroupSnapshotRequest)(nil),             // 88: csi.v1.CreateVolumeGroupSnapshotRequest
-	(*CreateVolumeGroupSnapshotResponse)(nil),            // 89: csi.v1.CreateVolumeGroupSnapshotResponse
-	(*VolumeGroupSnapshot)(nil),                          // 90: csi.v1.VolumeGroupSnapshot
-	(*DeleteVolumeGroupSnapshotRequest)(nil),             // 91: csi.v1.DeleteVolumeGroupSnapshotRequest
-	(*DeleteVolumeGroupSnapshotResponse)(nil),            // 92: csi.v1.DeleteVolumeGroupSnapshotResponse
-	(*GetVolumeGroupSnapshotRequest)(nil),                // 93: csi.v1.GetVolumeGroupSnapshotRequest
-	(*GetVolumeGroupSnapshotResponse)(nil),               // 94: csi.v1.GetVolumeGroupSnapshotResponse
-	(*BlockMetadata)(nil),                                // 95: csi.v1.BlockMetadata
-	(*GetMetadataAllocatedRequest)(nil),                  // 96: csi.v1.GetMetadataAllocatedRequest
-	(*GetMetadataAllocatedResponse)(nil),                 // 97: csi.v1.GetMetadataAllocatedResponse
-	(*GetMetadataDeltaRequest)(nil),                      // 98: csi.v1.GetMetadataDeltaRequest
-	(*GetMetadataDeltaResponse)(nil),                     // 99: csi.v1.GetMetadataDeltaResponse
-	nil,                                                  // 100: csi.v1.GetPluginInfoResponse.ManifestEntry
-	(*PluginCapability_Service)(nil),                     // 101: csi.v1.PluginCapability.Service
-	(*PluginCapability_VolumeExpansion)(nil),             // 102: csi.v1.PluginCapability.VolumeExpansion
-	nil,                                                  // 103: csi.v1.CreateVolumeRequest.ParametersEntry
-	nil,                                                  // 104: csi.v1.CreateVolumeRequest.SecretsEntry
-	nil,                                                  // 105: csi.v1.CreateVolumeRequest.MutableParametersEntry
-	(*VolumeContentSource_SnapshotSource)(nil),           // 106: csi.v1.VolumeContentSource.SnapshotSource
-	(*VolumeContentSource_VolumeSource)(nil),             // 107: csi.v1.VolumeContentSource.VolumeSource
-	(*VolumeCapability_BlockVolume)(nil),                 // 108: csi.v1.VolumeCapability.BlockVolume
-	(*VolumeCapability_MountVolume)(nil),                 // 109: csi.v1.VolumeCapability.MountVolume
-	(*VolumeCapability_AccessMode)(nil),                  // 110: csi.v1.VolumeCapability.AccessMode
-	nil,                                                  // 111: csi.v1.Volume.VolumeContextEntry
-	nil,                                                  // 112: csi.v1.Topology.SegmentsEntry
-	nil,                                                  // 113: csi.v1.DeleteVolumeRequest.SecretsEntry
-	nil,                                                  // 114: csi.v1.ControllerPublishVolumeRequest.SecretsEntry
-	nil,                                                  // 115: csi.v1.ControllerPublishVolumeRequest.VolumeContextEntry
-	nil,                                                  // 116: csi.v1.ControllerPublishVolumeResponse.PublishContextEntry
-	nil,                                                  // 117: csi.v1.ControllerUnpublishVolumeRequest.SecretsEntry
-	nil,                                                  // 118: csi.v1.ValidateVolumeCapabilitiesRequest.VolumeContextEntry
-	nil,                                                  // 119: csi.v1.ValidateVolumeCapabilitiesRequest.ParametersEntry
-	nil,                                                  // 120: csi.v1.ValidateVolumeCapabilitiesRequest.SecretsEntry
-	nil,                                                  // 121: csi.v1.ValidateVolumeCapabilitiesRequest.MutableParametersEntry
-	(*ValidateVolumeCapabilitiesResponse_Confirmed)(nil), // 122: csi.v1.ValidateVolumeCapabilitiesResponse.Confirmed
-	nil,                                      // 123: csi.v1.ValidateVolumeCapabilitiesResponse.Confirmed.VolumeContextEntry
-	nil,                                      // 124: csi.v1.ValidateVolumeCapabilitiesResponse.Confirmed.ParametersEntry
-	nil,                                      // 125: csi.v1.ValidateVolumeCapabilitiesResponse.Confirmed.MutableParametersEntry
-	(*ListVolumesResponse_VolumeStatus)(nil), // 126: csi.v1.ListVolumesResponse.VolumeStatus
-	(*ListVolumesResponse_Entry)(nil),        // 127: csi.v1.ListVolumesResponse.Entry
-	nil,                                      // 128: csi.v1.ControllerListVolumeHealthRequest.SecretsEntry
-	(*VolumeHealth_VolumeHealthEntry)(nil),   // 129: csi.v1.VolumeHealth.VolumeHealthEntry
-	nil,                                      // 130: csi.v1.ControllerGetVolumeHealthRequest.SecretsEntry
-	(*ControllerGetVolumeResponse_VolumeStatus)(nil), // 131: csi.v1.ControllerGetVolumeResponse.VolumeStatus
-	nil, // 132: csi.v1.ControllerModifyVolumeRequest.SecretsEntry
-	nil, // 133: csi.v1.ControllerModifyVolumeRequest.MutableParametersEntry
-	(*ControllerGetNodeInfoResponse_PublishedVolume)(nil), // 134: csi.v1.ControllerGetNodeInfoResponse.PublishedVolume
-	nil,                                     // 135: csi.v1.GetCapacityRequest.ParametersEntry
-	(*ControllerServiceCapability_RPC)(nil), // 136: csi.v1.ControllerServiceCapability.RPC
-	nil,                                     // 137: csi.v1.CreateSnapshotRequest.SecretsEntry
-	nil,                                     // 138: csi.v1.CreateSnapshotRequest.ParametersEntry
-	nil,                                     // 139: csi.v1.DeleteSnapshotRequest.SecretsEntry
-	nil,                                     // 140: csi.v1.ListSnapshotsRequest.SecretsEntry
-	(*ListSnapshotsResponse_Entry)(nil),     // 141: csi.v1.ListSnapshotsResponse.Entry
-	nil,                                     // 142: csi.v1.GetSnapshotRequest.SecretsEntry
-	nil,                                     // 143: csi.v1.ControllerExpandVolumeRequest.SecretsEntry
-	nil,                                     // 144: csi.v1.NodeStageVolumeRequest.PublishContextEntry
-	nil,                                     // 145: csi.v1.NodeStageVolumeRequest.SecretsEntry
-	nil,                                     // 146: csi.v1.NodeStageVolumeRequest.VolumeContextEntry
-	nil,                                     // 147: csi.v1.NodePublishVolumeRequest.PublishContextEntry
-	nil,                                     // 148: csi.v1.NodePublishVolumeRequest.SecretsEntry
-	nil,                                     // 149: csi.v1.NodePublishVolumeRequest.VolumeContextEntry
-	nil,                                     // 150: csi.v1.NodeGetStorageHealthRequest.SecretsEntry
-	(*NodeGetStorageHealthResponse_StorageBackendHealth)(nil), // 151: csi.v1.NodeGetStorageHealthResponse.StorageBackendHealth
-	(*NodeServiceCapability_RPC)(nil),                         // 152: csi.v1.NodeServiceCapability.RPC
-	nil,                                                       // 153: csi.v1.NodeExpandVolumeRequest.SecretsEntry
-	(*GroupControllerServiceCapability_RPC)(nil),              // 154: csi.v1.GroupControllerServiceCapability.RPC
-	nil,                                   // 155: csi.v1.CreateVolumeGroupSnapshotRequest.SecretsEntry
-	nil,                                   // 156: csi.v1.CreateVolumeGroupSnapshotRequest.ParametersEntry
-	nil,                                   // 157: csi.v1.DeleteVolumeGroupSnapshotRequest.SecretsEntry
-	nil,                                   // 158: csi.v1.GetVolumeGroupSnapshotRequest.SecretsEntry
-	nil,                                   // 159: csi.v1.GetMetadataAllocatedRequest.SecretsEntry
-	nil,                                   // 160: csi.v1.GetMetadataDeltaRequest.SecretsEntry
-	(*wrapperspb.BoolValue)(nil),          // 161: google.protobuf.BoolValue
-	(*wrapperspb.Int64Value)(nil),         // 162: google.protobuf.Int64Value
-	(*timestamppb.Timestamp)(nil),         // 163: google.protobuf.Timestamp
-	(*descriptorpb.EnumOptions)(nil),      // 164: google.protobuf.EnumOptions
-	(*descriptorpb.EnumValueOptions)(nil), // 165: google.protobuf.EnumValueOptions
-	(*descriptorpb.FieldOptions)(nil),     // 166: google.protobuf.FieldOptions
-	(*descriptorpb.MessageOptions)(nil),   // 167: google.protobuf.MessageOptions
-	(*descriptorpb.MethodOptions)(nil),    // 168: google.protobuf.MethodOptions
-	(*descriptorpb.ServiceOptions)(nil),   // 169: google.protobuf.ServiceOptions
+	(VolumeHealthErrorType)(0),                              // 0: csi.v1.VolumeHealthErrorType
+	(StorageHealthErrorType)(0),                             // 1: csi.v1.StorageHealthErrorType
+	(BlockMetadataType)(0),                                  // 2: csi.v1.BlockMetadataType
+	(PluginCapability_Service_Type)(0),                      // 3: csi.v1.PluginCapability.Service.Type
+	(PluginCapability_VolumeExpansion_Type)(0),              // 4: csi.v1.PluginCapability.VolumeExpansion.Type
+	(VolumeCapability_AccessMode_Mode)(0),                   // 5: csi.v1.VolumeCapability.AccessMode.Mode
+	(ControllerUnpublishVolumeRequest_Reason)(0),            // 6: csi.v1.ControllerUnpublishVolumeRequest.Reason
+	(ControllerServiceCapability_RPC_Type)(0),               // 7: csi.v1.ControllerServiceCapability.RPC.Type
+	(GetVolumeReplicationInfoResponse_ReplicationStatus)(0), // 8: csi.v1.GetVolumeReplicationInfoResponse.ReplicationStatus
+	(VolumeUsage_Unit)(0),                                   // 9: csi.v1.VolumeUsage.Unit
+	(NodeServiceCapability_RPC_Type)(0),                     // 10: csi.v1.NodeServiceCapability.RPC.Type
+	(GroupControllerServiceCapability_RPC_Type)(0),          // 11: csi.v1.GroupControllerServiceCapability.RPC.Type
+	(*GetPluginInfoRequest)(nil),                            // 12: csi.v1.GetPluginInfoRequest
+	(*GetPluginInfoResponse)(nil),                           // 13: csi.v1.GetPluginInfoResponse
+	(*GetPluginCapabilitiesRequest)(nil),                    // 14: csi.v1.GetPluginCapabilitiesRequest
+	(*GetPluginCapabilitiesResponse)(nil),                   // 15: csi.v1.GetPluginCapabilitiesResponse
+	(*PluginCapability)(nil),                                // 16: csi.v1.PluginCapability
+	(*ProbeRequest)(nil),                                    // 17: csi.v1.ProbeRequest
+	(*ProbeResponse)(nil),                                   // 18: csi.v1.ProbeResponse
+	(*CreateVolumeRequest)(nil),                             // 19: csi.v1.CreateVolumeRequest
+	(*VolumeContentSource)(nil),                             // 20: csi.v1.VolumeContentSource
+	(*CreateVolumeResponse)(nil),                            // 21: csi.v1.CreateVolumeResponse
+	(*VolumeCapability)(nil),                                // 22: csi.v1.VolumeCapability
+	(*CapacityRange)(nil),                                   // 23: csi.v1.CapacityRange
+	(*Volume)(nil),                                          // 24: csi.v1.Volume
+	(*TopologyRequirement)(nil),                             // 25: csi.v1.TopologyRequirement
+	(*Topology)(nil),                                        // 26: csi.v1.Topology
+	(*DeleteVolumeRequest)(nil),                             // 27: csi.v1.DeleteVolumeRequest
+	(*DeleteVolumeResponse)(nil),                            // 28: csi.v1.DeleteVolumeResponse
+	(*ControllerPublishVolumeRequest)(nil),                  // 29: csi.v1.ControllerPublishVolumeRequest
+	(*ControllerPublishVolumeResponse)(nil),                 // 30: csi.v1.ControllerPublishVolumeResponse
+	(*ControllerUnpublishVolumeRequest)(nil),                // 31: csi.v1.ControllerUnpublishVolumeRequest
+	(*ControllerUnpublishVolumeResponse)(nil),               // 32: csi.v1.ControllerUnpublishVolumeResponse
+	(*ValidateVolumeCapabilitiesRequest)(nil),               // 33: csi.v1.ValidateVolumeCapabilitiesRequest
+	(*ValidateVolumeCapabilitiesResponse)(nil),              // 34: csi.v1.ValidateVolumeCapabilitiesResponse
+	(*ListVolumesRequest)(nil),                              // 35: csi.v1.ListVolumesRequest
+	(*ListVolumesResponse)(nil),                             // 36: csi.v1.ListVolumesResponse
+	(*ControllerListVolumeHealthRequest)(nil),               // 37: csi.v1.ControllerListVolumeHealthRequest
+	(*ControllerListVolumeHealthResponse)(nil),              // 38: csi.v1.ControllerListVolumeHealthResponse
+	(*VolumeHealth)(nil),                                    // 39: csi.v1.VolumeHealth
+	(*ControllerGetVolumeHealthRequest)(nil),                // 40: csi.v1.ControllerGetVolumeHealthRequest
+	(*ControllerGetVolumeHealthResponse)(nil),               // 41: csi.v1.ControllerGetVolumeHealthResponse
+	(*ControllerGetVolumeRequest)(nil),                      // 42: csi.v1.ControllerGetVolumeRequest
+	(*ControllerGetVolumeResponse)(nil),                     // 43: csi.v1.ControllerGetVolumeResponse
+	(*ControllerModifyVolumeRequest)(nil),                   // 44: csi.v1.ControllerModifyVolumeRequest
+	(*ControllerModifyVolumeResponse)(nil),                  // 45: csi.v1.ControllerModifyVolumeResponse
+	(*ControllerGetNodeInfoRequest)(nil),                    // 46: csi.v1.ControllerGetNodeInfoRequest
+	(*ControllerGetNodeInfoResponse)(nil),                   // 47: csi.v1.ControllerGetNodeInfoResponse
+	(*GetCapacityRequest)(nil),                              // 48: csi.v1.GetCapacityRequest
+	(*GetCapacityResponse)(nil),                             // 49: csi.v1.GetCapacityResponse
+	(*ControllerGetCapabilitiesRequest)(nil),                // 50: csi.v1.ControllerGetCapabilitiesRequest
+	(*ControllerGetCapabilitiesResponse)(nil),               // 51: csi.v1.ControllerGetCapabilitiesResponse
+	(*ControllerServiceCapability)(nil),                     // 52: csi.v1.ControllerServiceCapability
+	(*CreateSnapshotRequest)(nil),                           // 53: csi.v1.CreateSnapshotRequest
+	(*CreateSnapshotResponse)(nil),                          // 54: csi.v1.CreateSnapshotResponse
+	(*Snapshot)(nil),                                        // 55: csi.v1.Snapshot
+	(*DeleteSnapshotRequest)(nil),                           // 56: csi.v1.DeleteSnapshotRequest
+	(*DeleteSnapshotResponse)(nil),                          // 57: csi.v1.DeleteSnapshotResponse
+	(*ListSnapshotsRequest)(nil),                            // 58: csi.v1.ListSnapshotsRequest
+	(*ListSnapshotsResponse)(nil),                           // 59: csi.v1.ListSnapshotsResponse
+	(*GetSnapshotRequest)(nil),                              // 60: csi.v1.GetSnapshotRequest
+	(*GetSnapshotResponse)(nil),                             // 61: csi.v1.GetSnapshotResponse
+	(*ControllerExpandVolumeRequest)(nil),                   // 62: csi.v1.ControllerExpandVolumeRequest
+	(*ControllerExpandVolumeResponse)(nil),                  // 63: csi.v1.ControllerExpandVolumeResponse
+	(*EnableVolumeReplicationRequest)(nil),                  // 64: csi.v1.EnableVolumeReplicationRequest
+	(*EnableVolumeReplicationResponse)(nil),                 // 65: csi.v1.EnableVolumeReplicationResponse
+	(*DisableVolumeReplicationRequest)(nil),                 // 66: csi.v1.DisableVolumeReplicationRequest
+	(*DisableVolumeReplicationResponse)(nil),                // 67: csi.v1.DisableVolumeReplicationResponse
+	(*PromoteVolumeRequest)(nil),                            // 68: csi.v1.PromoteVolumeRequest
+	(*PromoteVolumeResponse)(nil),                           // 69: csi.v1.PromoteVolumeResponse
+	(*DemoteVolumeRequest)(nil),                             // 70: csi.v1.DemoteVolumeRequest
+	(*DemoteVolumeResponse)(nil),                            // 71: csi.v1.DemoteVolumeResponse
+	(*ResyncVolumeRequest)(nil),                             // 72: csi.v1.ResyncVolumeRequest
+	(*ResyncVolumeResponse)(nil),                            // 73: csi.v1.ResyncVolumeResponse
+	(*GetVolumeReplicationInfoRequest)(nil),                 // 74: csi.v1.GetVolumeReplicationInfoRequest
+	(*GetVolumeReplicationInfoResponse)(nil),                // 75: csi.v1.GetVolumeReplicationInfoResponse
+	(*GetReplicationDestinationInfoRequest)(nil),            // 76: csi.v1.GetReplicationDestinationInfoRequest
+	(*GetReplicationDestinationInfoResponse)(nil),           // 77: csi.v1.GetReplicationDestinationInfoResponse
+	(*NodeStageVolumeRequest)(nil),                          // 78: csi.v1.NodeStageVolumeRequest
+	(*NodeStageVolumeResponse)(nil),                         // 79: csi.v1.NodeStageVolumeResponse
+	(*NodeUnstageVolumeRequest)(nil),                        // 80: csi.v1.NodeUnstageVolumeRequest
+	(*NodeUnstageVolumeResponse)(nil),                       // 81: csi.v1.NodeUnstageVolumeResponse
+	(*NodePublishVolumeRequest)(nil),                        // 82: csi.v1.NodePublishVolumeRequest
+	(*NodePublishVolumeResponse)(nil),                       // 83: csi.v1.NodePublishVolumeResponse
+	(*NodeUnpublishVolumeRequest)(nil),                      // 84: csi.v1.NodeUnpublishVolumeRequest
+	(*NodeUnpublishVolumeResponse)(nil),                     // 85: csi.v1.NodeUnpublishVolumeResponse
+	(*NodeGetVolumeStatsRequest)(nil),                       // 86: csi.v1.NodeGetVolumeStatsRequest
+	(*NodeGetVolumeStatsResponse)(nil),                      // 87: csi.v1.NodeGetVolumeStatsResponse
+	(*VolumeUsage)(nil),                                     // 88: csi.v1.VolumeUsage
+	(*NodeGetVolumeHealthRequest)(nil),                      // 89: csi.v1.NodeGetVolumeHealthRequest
+	(*NodeGetVolumeHealthResponse)(nil),                     // 90: csi.v1.NodeGetVolumeHealthResponse
+	(*NodeGetStorageHealthRequest)(nil),                     // 91: csi.v1.NodeGetStorageHealthRequest
+	(*NodeGetStorageHealthResponse)(nil),                    // 92: csi.v1.NodeGetStorageHealthResponse
+	(*NodeGetCapabilitiesRequest)(nil),                      // 93: csi.v1.NodeGetCapabilitiesRequest
+	(*NodeGetCapabilitiesResponse)(nil),                     // 94: csi.v1.NodeGetCapabilitiesResponse
+	(*NodeServiceCapability)(nil),                           // 95: csi.v1.NodeServiceCapability
+	(*NodeGetInfoRequest)(nil),                              // 96: csi.v1.NodeGetInfoRequest
+	(*NodeGetInfoResponse)(nil),                             // 97: csi.v1.NodeGetInfoResponse
+	(*NodeExpandVolumeRequest)(nil),                         // 98: csi.v1.NodeExpandVolumeRequest
+	(*NodeExpandVolumeResponse)(nil),                        // 99: csi.v1.NodeExpandVolumeResponse
+	(*GroupControllerGetCapabilitiesRequest)(nil),           // 100: csi.v1.GroupControllerGetCapabilitiesRequest
+	(*GroupControllerGetCapabilitiesResponse)(nil),          // 101: csi.v1.GroupControllerGetCapabilitiesResponse
+	(*GroupControllerServiceCapability)(nil),                // 102: csi.v1.GroupControllerServiceCapability
+	(*CreateVolumeGroupSnapshotRequest)(nil),                // 103: csi.v1.CreateVolumeGroupSnapshotRequest
+	(*CreateVolumeGroupSnapshotResponse)(nil),               // 104: csi.v1.CreateVolumeGroupSnapshotResponse
+	(*VolumeGroupSnapshot)(nil),                             // 105: csi.v1.VolumeGroupSnapshot
+	(*DeleteVolumeGroupSnapshotRequest)(nil),                // 106: csi.v1.DeleteVolumeGroupSnapshotRequest
+	(*DeleteVolumeGroupSnapshotResponse)(nil),               // 107: csi.v1.DeleteVolumeGroupSnapshotResponse
+	(*GetVolumeGroupSnapshotRequest)(nil),                   // 108: csi.v1.GetVolumeGroupSnapshotRequest
+	(*GetVolumeGroupSnapshotResponse)(nil),                  // 109: csi.v1.GetVolumeGroupSnapshotResponse
+	(*BlockMetadata)(nil),                                   // 110: csi.v1.BlockMetadata
+	(*GetMetadataAllocatedRequest)(nil),                     // 111: csi.v1.GetMetadataAllocatedRequest
+	(*GetMetadataAllocatedResponse)(nil),                    // 112: csi.v1.GetMetadataAllocatedResponse
+	(*GetMetadataDeltaRequest)(nil),                         // 113: csi.v1.GetMetadataDeltaRequest
+	(*GetMetadataDeltaResponse)(nil),                        // 114: csi.v1.GetMetadataDeltaResponse
+	nil,                                                     // 115: csi.v1.GetPluginInfoResponse.ManifestEntry
+	(*PluginCapability_Service)(nil),                        // 116: csi.v1.PluginCapability.Service
+	(*PluginCapability_VolumeExpansion)(nil),                // 117: csi.v1.PluginCapability.VolumeExpansion
+	nil,                                                     // 118: csi.v1.CreateVolumeRequest.ParametersEntry
+	nil,                                                     // 119: csi.v1.CreateVolumeRequest.SecretsEntry
+	nil,                                                     // 120: csi.v1.CreateVolumeRequest.MutableParametersEntry
+	(*VolumeContentSource_SnapshotSource)(nil),              // 121: csi.v1.VolumeContentSource.SnapshotSource
+	(*VolumeContentSource_VolumeSource)(nil),                // 122: csi.v1.VolumeContentSource.VolumeSource
+	(*VolumeCapability_BlockVolume)(nil),                    // 123: csi.v1.VolumeCapability.BlockVolume
+	(*VolumeCapability_MountVolume)(nil),                    // 124: csi.v1.VolumeCapability.MountVolume
+	(*VolumeCapability_AccessMode)(nil),                     // 125: csi.v1.VolumeCapability.AccessMode
+	nil,                                                     // 126: csi.v1.Volume.VolumeContextEntry
+	nil,                                                     // 127: csi.v1.Topology.SegmentsEntry
+	nil,                                                     // 128: csi.v1.DeleteVolumeRequest.SecretsEntry
+	nil,                                                     // 129: csi.v1.ControllerPublishVolumeRequest.SecretsEntry
+	nil,                                                     // 130: csi.v1.ControllerPublishVolumeRequest.VolumeContextEntry
+	nil,                                                     // 131: csi.v1.ControllerPublishVolumeResponse.PublishContextEntry
+	nil,                                                     // 132: csi.v1.ControllerUnpublishVolumeRequest.SecretsEntry
+	nil,                                                     // 133: csi.v1.ValidateVolumeCapabilitiesRequest.VolumeContextEntry
+	nil,                                                     // 134: csi.v1.ValidateVolumeCapabilitiesRequest.ParametersEntry
+	nil,                                                     // 135: csi.v1.ValidateVolumeCapabilitiesRequest.SecretsEntry
+	nil,                                                     // 136: csi.v1.ValidateVolumeCapabilitiesRequest.MutableParametersEntry
+	(*ValidateVolumeCapabilitiesResponse_Confirmed)(nil),    // 137: csi.v1.ValidateVolumeCapabilitiesResponse.Confirmed
+	nil,                                      // 138: csi.v1.ValidateVolumeCapabilitiesResponse.Confirmed.VolumeContextEntry
+	nil,                                      // 139: csi.v1.ValidateVolumeCapabilitiesResponse.Confirmed.ParametersEntry
+	nil,                                      // 140: csi.v1.ValidateVolumeCapabilitiesResponse.Confirmed.MutableParametersEntry
+	(*ListVolumesResponse_VolumeStatus)(nil), // 141: csi.v1.ListVolumesResponse.VolumeStatus
+	(*ListVolumesResponse_Entry)(nil),        // 142: csi.v1.ListVolumesResponse.Entry
+	nil,                                      // 143: csi.v1.ControllerListVolumeHealthRequest.SecretsEntry
+	(*VolumeHealth_VolumeHealthEntry)(nil),   // 144: csi.v1.VolumeHealth.VolumeHealthEntry
+	nil,                                      // 145: csi.v1.ControllerGetVolumeHealthRequest.SecretsEntry
+	(*ControllerGetVolumeResponse_VolumeStatus)(nil), // 146: csi.v1.ControllerGetVolumeResponse.VolumeStatus
+	nil, // 147: csi.v1.ControllerModifyVolumeRequest.SecretsEntry
+	nil, // 148: csi.v1.ControllerModifyVolumeRequest.MutableParametersEntry
+	(*ControllerGetNodeInfoResponse_PublishedVolume)(nil), // 149: csi.v1.ControllerGetNodeInfoResponse.PublishedVolume
+	nil,                                     // 150: csi.v1.GetCapacityRequest.ParametersEntry
+	(*ControllerServiceCapability_RPC)(nil), // 151: csi.v1.ControllerServiceCapability.RPC
+	nil,                                     // 152: csi.v1.CreateSnapshotRequest.SecretsEntry
+	nil,                                     // 153: csi.v1.CreateSnapshotRequest.ParametersEntry
+	nil,                                     // 154: csi.v1.DeleteSnapshotRequest.SecretsEntry
+	nil,                                     // 155: csi.v1.ListSnapshotsRequest.SecretsEntry
+	(*ListSnapshotsResponse_Entry)(nil),     // 156: csi.v1.ListSnapshotsResponse.Entry
+	nil,                                     // 157: csi.v1.GetSnapshotRequest.SecretsEntry
+	nil,                                     // 158: csi.v1.ControllerExpandVolumeRequest.SecretsEntry
+	nil,                                     // 159: csi.v1.EnableVolumeReplicationRequest.ParametersEntry
+	nil,                                     // 160: csi.v1.EnableVolumeReplicationRequest.SecretsEntry
+	nil,                                     // 161: csi.v1.DisableVolumeReplicationRequest.ParametersEntry
+	nil,                                     // 162: csi.v1.DisableVolumeReplicationRequest.SecretsEntry
+	nil,                                     // 163: csi.v1.PromoteVolumeRequest.ParametersEntry
+	nil,                                     // 164: csi.v1.PromoteVolumeRequest.SecretsEntry
+	nil,                                     // 165: csi.v1.DemoteVolumeRequest.ParametersEntry
+	nil,                                     // 166: csi.v1.DemoteVolumeRequest.SecretsEntry
+	nil,                                     // 167: csi.v1.ResyncVolumeRequest.ParametersEntry
+	nil,                                     // 168: csi.v1.ResyncVolumeRequest.SecretsEntry
+	nil,                                     // 169: csi.v1.GetVolumeReplicationInfoRequest.SecretsEntry
+	nil,                                     // 170: csi.v1.GetReplicationDestinationInfoRequest.SecretsEntry
+	nil,                                     // 171: csi.v1.NodeStageVolumeRequest.PublishContextEntry
+	nil,                                     // 172: csi.v1.NodeStageVolumeRequest.SecretsEntry
+	nil,                                     // 173: csi.v1.NodeStageVolumeRequest.VolumeContextEntry
+	nil,                                     // 174: csi.v1.NodePublishVolumeRequest.PublishContextEntry
+	nil,                                     // 175: csi.v1.NodePublishVolumeRequest.SecretsEntry
+	nil,                                     // 176: csi.v1.NodePublishVolumeRequest.VolumeContextEntry
+	nil,                                     // 177: csi.v1.NodeGetStorageHealthRequest.SecretsEntry
+	(*NodeGetStorageHealthResponse_StorageBackendHealth)(nil), // 178: csi.v1.NodeGetStorageHealthResponse.StorageBackendHealth
+	(*NodeServiceCapability_RPC)(nil),                         // 179: csi.v1.NodeServiceCapability.RPC
+	nil,                                                       // 180: csi.v1.NodeExpandVolumeRequest.SecretsEntry
+	(*GroupControllerServiceCapability_RPC)(nil),              // 181: csi.v1.GroupControllerServiceCapability.RPC
+	nil,                                   // 182: csi.v1.CreateVolumeGroupSnapshotRequest.SecretsEntry
+	nil,                                   // 183: csi.v1.CreateVolumeGroupSnapshotRequest.ParametersEntry
+	nil,                                   // 184: csi.v1.DeleteVolumeGroupSnapshotRequest.SecretsEntry
+	nil,                                   // 185: csi.v1.GetVolumeGroupSnapshotRequest.SecretsEntry
+	nil,                                   // 186: csi.v1.GetMetadataAllocatedRequest.SecretsEntry
+	nil,                                   // 187: csi.v1.GetMetadataDeltaRequest.SecretsEntry
+	(*wrapperspb.BoolValue)(nil),          // 188: google.protobuf.BoolValue
+	(*wrapperspb.Int64Value)(nil),         // 189: google.protobuf.Int64Value
+	(*timestamppb.Timestamp)(nil),         // 190: google.protobuf.Timestamp
+	(*durationpb.Duration)(nil),           // 191: google.protobuf.Duration
+	(*descriptorpb.EnumOptions)(nil),      // 192: google.protobuf.EnumOptions
+	(*descriptorpb.EnumValueOptions)(nil), // 193: google.protobuf.EnumValueOptions
+	(*descriptorpb.FieldOptions)(nil),     // 194: google.protobuf.FieldOptions
+	(*descriptorpb.MessageOptions)(nil),   // 195: google.protobuf.MessageOptions
+	(*descriptorpb.MethodOptions)(nil),    // 196: google.protobuf.MethodOptions
+	(*descriptorpb.ServiceOptions)(nil),   // 197: google.protobuf.ServiceOptions
 }
 var file_csi_proto_depIdxs = []int32{
-	100, // 0: csi.v1.GetPluginInfoResponse.manifest:type_name -> csi.v1.GetPluginInfoResponse.ManifestEntry
-	15,  // 1: csi.v1.GetPluginCapabilitiesResponse.capabilities:type_name -> csi.v1.PluginCapability
-	101, // 2: csi.v1.PluginCapability.service:type_name -> csi.v1.PluginCapability.Service
-	102, // 3: csi.v1.PluginCapability.volume_expansion:type_name -> csi.v1.PluginCapability.VolumeExpansion
-	161, // 4: csi.v1.ProbeResponse.ready:type_name -> google.protobuf.BoolValue
-	22,  // 5: csi.v1.CreateVolumeRequest.capacity_range:type_name -> csi.v1.CapacityRange
-	21,  // 6: csi.v1.CreateVolumeRequest.volume_capabilities:type_name -> csi.v1.VolumeCapability
-	103, // 7: csi.v1.CreateVolumeRequest.parameters:type_name -> csi.v1.CreateVolumeRequest.ParametersEntry
-	104, // 8: csi.v1.CreateVolumeRequest.secrets:type_name -> csi.v1.CreateVolumeRequest.SecretsEntry
-	19,  // 9: csi.v1.CreateVolumeRequest.volume_content_source:type_name -> csi.v1.VolumeContentSource
-	24,  // 10: csi.v1.CreateVolumeRequest.accessibility_requirements:type_name -> csi.v1.TopologyRequirement
-	105, // 11: csi.v1.CreateVolumeRequest.mutable_parameters:type_name -> csi.v1.CreateVolumeRequest.MutableParametersEntry
-	106, // 12: csi.v1.VolumeContentSource.snapshot:type_name -> csi.v1.VolumeContentSource.SnapshotSource
-	107, // 13: csi.v1.VolumeContentSource.volume:type_name -> csi.v1.VolumeContentSource.VolumeSource
-	23,  // 14: csi.v1.CreateVolumeResponse.volume:type_name -> csi.v1.Volume
-	108, // 15: csi.v1.VolumeCapability.block:type_name -> csi.v1.VolumeCapability.BlockVolume
-	109, // 16: csi.v1.VolumeCapability.mount:type_name -> csi.v1.VolumeCapability.MountVolume
-	110, // 17: csi.v1.VolumeCapability.access_mode:type_name -> csi.v1.VolumeCapability.AccessMode
-	111, // 18: csi.v1.Volume.volume_context:type_name -> csi.v1.Volume.VolumeContextEntry
-	19,  // 19: csi.v1.Volume.content_source:type_name -> csi.v1.VolumeContentSource
-	25,  // 20: csi.v1.Volume.accessible_topology:type_name -> csi.v1.Topology
-	25,  // 21: csi.v1.TopologyRequirement.requisite:type_name -> csi.v1.Topology
-	25,  // 22: csi.v1.TopologyRequirement.preferred:type_name -> csi.v1.Topology
-	112, // 23: csi.v1.Topology.segments:type_name -> csi.v1.Topology.SegmentsEntry
-	113, // 24: csi.v1.DeleteVolumeRequest.secrets:type_name -> csi.v1.DeleteVolumeRequest.SecretsEntry
-	21,  // 25: csi.v1.ControllerPublishVolumeRequest.volume_capability:type_name -> csi.v1.VolumeCapability
-	114, // 26: csi.v1.ControllerPublishVolumeRequest.secrets:type_name -> csi.v1.ControllerPublishVolumeRequest.SecretsEntry
-	115, // 27: csi.v1.ControllerPublishVolumeRequest.volume_context:type_name -> csi.v1.ControllerPublishVolumeRequest.VolumeContextEntry
-	116, // 28: csi.v1.ControllerPublishVolumeResponse.publish_context:type_name -> csi.v1.ControllerPublishVolumeResponse.PublishContextEntry
-	117, // 29: csi.v1.ControllerUnpublishVolumeRequest.secrets:type_name -> csi.v1.ControllerUnpublishVolumeRequest.SecretsEntry
+	115, // 0: csi.v1.GetPluginInfoResponse.manifest:type_name -> csi.v1.GetPluginInfoResponse.ManifestEntry
+	16,  // 1: csi.v1.GetPluginCapabilitiesResponse.capabilities:type_name -> csi.v1.PluginCapability
+	116, // 2: csi.v1.PluginCapability.service:type_name -> csi.v1.PluginCapability.Service
+	117, // 3: csi.v1.PluginCapability.volume_expansion:type_name -> csi.v1.PluginCapability.VolumeExpansion
+	188, // 4: csi.v1.ProbeResponse.ready:type_name -> google.protobuf.BoolValue
+	23,  // 5: csi.v1.CreateVolumeRequest.capacity_range:type_name -> csi.v1.CapacityRange
+	22,  // 6: csi.v1.CreateVolumeRequest.volume_capabilities:type_name -> csi.v1.VolumeCapability
+	118, // 7: csi.v1.CreateVolumeRequest.parameters:type_name -> csi.v1.CreateVolumeRequest.ParametersEntry
+	119, // 8: csi.v1.CreateVolumeRequest.secrets:type_name -> csi.v1.CreateVolumeRequest.SecretsEntry
+	20,  // 9: csi.v1.CreateVolumeRequest.volume_content_source:type_name -> csi.v1.VolumeContentSource
+	25,  // 10: csi.v1.CreateVolumeRequest.accessibility_requirements:type_name -> csi.v1.TopologyRequirement
+	120, // 11: csi.v1.CreateVolumeRequest.mutable_parameters:type_name -> csi.v1.CreateVolumeRequest.MutableParametersEntry
+	121, // 12: csi.v1.VolumeContentSource.snapshot:type_name -> csi.v1.VolumeContentSource.SnapshotSource
+	122, // 13: csi.v1.VolumeContentSource.volume:type_name -> csi.v1.VolumeContentSource.VolumeSource
+	24,  // 14: csi.v1.CreateVolumeResponse.volume:type_name -> csi.v1.Volume
+	123, // 15: csi.v1.VolumeCapability.block:type_name -> csi.v1.VolumeCapability.BlockVolume
+	124, // 16: csi.v1.VolumeCapability.mount:type_name -> csi.v1.VolumeCapability.MountVolume
+	125, // 17: csi.v1.VolumeCapability.access_mode:type_name -> csi.v1.VolumeCapability.AccessMode
+	126, // 18: csi.v1.Volume.volume_context:type_name -> csi.v1.Volume.VolumeContextEntry
+	20,  // 19: csi.v1.Volume.content_source:type_name -> csi.v1.VolumeContentSource
+	26,  // 20: csi.v1.Volume.accessible_topology:type_name -> csi.v1.Topology
+	26,  // 21: csi.v1.TopologyRequirement.requisite:type_name -> csi.v1.Topology
+	26,  // 22: csi.v1.TopologyRequirement.preferred:type_name -> csi.v1.Topology
+	127, // 23: csi.v1.Topology.segments:type_name -> csi.v1.Topology.SegmentsEntry
+	128, // 24: csi.v1.DeleteVolumeRequest.secrets:type_name -> csi.v1.DeleteVolumeRequest.SecretsEntry
+	22,  // 25: csi.v1.ControllerPublishVolumeRequest.volume_capability:type_name -> csi.v1.VolumeCapability
+	129, // 26: csi.v1.ControllerPublishVolumeRequest.secrets:type_name -> csi.v1.ControllerPublishVolumeRequest.SecretsEntry
+	130, // 27: csi.v1.ControllerPublishVolumeRequest.volume_context:type_name -> csi.v1.ControllerPublishVolumeRequest.VolumeContextEntry
+	131, // 28: csi.v1.ControllerPublishVolumeResponse.publish_context:type_name -> csi.v1.ControllerPublishVolumeResponse.PublishContextEntry
+	132, // 29: csi.v1.ControllerUnpublishVolumeRequest.secrets:type_name -> csi.v1.ControllerUnpublishVolumeRequest.SecretsEntry
 	6,   // 30: csi.v1.ControllerUnpublishVolumeRequest.reason:type_name -> csi.v1.ControllerUnpublishVolumeRequest.Reason
-	118, // 31: csi.v1.ValidateVolumeCapabilitiesRequest.volume_context:type_name -> csi.v1.ValidateVolumeCapabilitiesRequest.VolumeContextEntry
-	21,  // 32: csi.v1.ValidateVolumeCapabilitiesRequest.volume_capabilities:type_name -> csi.v1.VolumeCapability
-	119, // 33: csi.v1.ValidateVolumeCapabilitiesRequest.parameters:type_name -> csi.v1.ValidateVolumeCapabilitiesRequest.ParametersEntry
-	120, // 34: csi.v1.ValidateVolumeCapabilitiesRequest.secrets:type_name -> csi.v1.ValidateVolumeCapabilitiesRequest.SecretsEntry
-	121, // 35: csi.v1.ValidateVolumeCapabilitiesRequest.mutable_parameters:type_name -> csi.v1.ValidateVolumeCapabilitiesRequest.MutableParametersEntry
-	122, // 36: csi.v1.ValidateVolumeCapabilitiesResponse.confirmed:type_name -> csi.v1.ValidateVolumeCapabilitiesResponse.Confirmed
-	127, // 37: csi.v1.ListVolumesResponse.entries:type_name -> csi.v1.ListVolumesResponse.Entry
-	128, // 38: csi.v1.ControllerListVolumeHealthRequest.secrets:type_name -> csi.v1.ControllerListVolumeHealthRequest.SecretsEntry
-	38,  // 39: csi.v1.ControllerListVolumeHealthResponse.entries:type_name -> csi.v1.VolumeHealth
-	129, // 40: csi.v1.VolumeHealth.health_statuses:type_name -> csi.v1.VolumeHealth.VolumeHealthEntry
-	130, // 41: csi.v1.ControllerGetVolumeHealthRequest.secrets:type_name -> csi.v1.ControllerGetVolumeHealthRequest.SecretsEntry
-	38,  // 42: csi.v1.ControllerGetVolumeHealthResponse.volume_health:type_name -> csi.v1.VolumeHealth
-	23,  // 43: csi.v1.ControllerGetVolumeResponse.volume:type_name -> csi.v1.Volume
-	131, // 44: csi.v1.ControllerGetVolumeResponse.status:type_name -> csi.v1.ControllerGetVolumeResponse.VolumeStatus
-	132, // 45: csi.v1.ControllerModifyVolumeRequest.secrets:type_name -> csi.v1.ControllerModifyVolumeRequest.SecretsEntry
-	133, // 46: csi.v1.ControllerModifyVolumeRequest.mutable_parameters:type_name -> csi.v1.ControllerModifyVolumeRequest.MutableParametersEntry
-	25,  // 47: csi.v1.ControllerGetNodeInfoResponse.accessible_topology:type_name -> csi.v1.Topology
-	134, // 48: csi.v1.ControllerGetNodeInfoResponse.published_volumes:type_name -> csi.v1.ControllerGetNodeInfoResponse.PublishedVolume
-	21,  // 49: csi.v1.GetCapacityRequest.volume_capabilities:type_name -> csi.v1.VolumeCapability
-	135, // 50: csi.v1.GetCapacityRequest.parameters:type_name -> csi.v1.GetCapacityRequest.ParametersEntry
-	25,  // 51: csi.v1.GetCapacityRequest.accessible_topology:type_name -> csi.v1.Topology
-	162, // 52: csi.v1.GetCapacityResponse.maximum_volume_size:type_name -> google.protobuf.Int64Value
-	162, // 53: csi.v1.GetCapacityResponse.minimum_volume_size:type_name -> google.protobuf.Int64Value
-	51,  // 54: csi.v1.ControllerGetCapabilitiesResponse.capabilities:type_name -> csi.v1.ControllerServiceCapability
-	136, // 55: csi.v1.ControllerServiceCapability.rpc:type_name -> csi.v1.ControllerServiceCapability.RPC
-	137, // 56: csi.v1.CreateSnapshotRequest.secrets:type_name -> csi.v1.CreateSnapshotRequest.SecretsEntry
-	138, // 57: csi.v1.CreateSnapshotRequest.parameters:type_name -> csi.v1.CreateSnapshotRequest.ParametersEntry
-	24,  // 58: csi.v1.CreateSnapshotRequest.accessibility_requirements:type_name -> csi.v1.TopologyRequirement
-	54,  // 59: csi.v1.CreateSnapshotResponse.snapshot:type_name -> csi.v1.Snapshot
-	163, // 60: csi.v1.Snapshot.creation_time:type_name -> google.protobuf.Timestamp
-	25,  // 61: csi.v1.Snapshot.accessible_topology:type_name -> csi.v1.Topology
-	139, // 62: csi.v1.DeleteSnapshotRequest.secrets:type_name -> csi.v1.DeleteSnapshotRequest.SecretsEntry
-	140, // 63: csi.v1.ListSnapshotsRequest.secrets:type_name -> csi.v1.ListSnapshotsRequest.SecretsEntry
-	141, // 64: csi.v1.ListSnapshotsResponse.entries:type_name -> csi.v1.ListSnapshotsResponse.Entry
-	142, // 65: csi.v1.GetSnapshotRequest.secrets:type_name -> csi.v1.GetSnapshotRequest.SecretsEntry
-	54,  // 66: csi.v1.GetSnapshotResponse.snapshot:type_name -> csi.v1.Snapshot
-	22,  // 67: csi.v1.ControllerExpandVolumeRequest.capacity_range:type_name -> csi.v1.CapacityRange
-	143, // 68: csi.v1.ControllerExpandVolumeRequest.secrets:type_name -> csi.v1.ControllerExpandVolumeRequest.SecretsEntry
-	21,  // 69: csi.v1.ControllerExpandVolumeRequest.volume_capability:type_name -> csi.v1.VolumeCapability
-	144, // 70: csi.v1.NodeStageVolumeRequest.publish_context:type_name -> csi.v1.NodeStageVolumeRequest.PublishContextEntry
-	21,  // 71: csi.v1.NodeStageVolumeRequest.volume_capability:type_name -> csi.v1.VolumeCapability
-	145, // 72: csi.v1.NodeStageVolumeRequest.secrets:type_name -> csi.v1.NodeStageVolumeRequest.SecretsEntry
-	146, // 73: csi.v1.NodeStageVolumeRequest.volume_context:type_name -> csi.v1.NodeStageVolumeRequest.VolumeContextEntry
-	147, // 74: csi.v1.NodePublishVolumeRequest.publish_context:type_name -> csi.v1.NodePublishVolumeRequest.PublishContextEntry
-	21,  // 75: csi.v1.NodePublishVolumeRequest.volume_capability:type_name -> csi.v1.VolumeCapability
-	148, // 76: csi.v1.NodePublishVolumeRequest.secrets:type_name -> csi.v1.NodePublishVolumeRequest.SecretsEntry
-	149, // 77: csi.v1.NodePublishVolumeRequest.volume_context:type_name -> csi.v1.NodePublishVolumeRequest.VolumeContextEntry
-	73,  // 78: csi.v1.NodeGetVolumeStatsResponse.usage:type_name -> csi.v1.VolumeUsage
-	8,   // 79: csi.v1.VolumeUsage.unit:type_name -> csi.v1.VolumeUsage.Unit
-	38,  // 80: csi.v1.NodeGetVolumeHealthResponse.volume_health:type_name -> csi.v1.VolumeHealth
-	150, // 81: csi.v1.NodeGetStorageHealthRequest.secrets:type_name -> csi.v1.NodeGetStorageHealthRequest.SecretsEntry
-	151, // 82: csi.v1.NodeGetStorageHealthResponse.backend_health:type_name -> csi.v1.NodeGetStorageHealthResponse.StorageBackendHealth
-	80,  // 83: csi.v1.NodeGetCapabilitiesResponse.capabilities:type_name -> csi.v1.NodeServiceCapability
-	152, // 84: csi.v1.NodeServiceCapability.rpc:type_name -> csi.v1.NodeServiceCapability.RPC
-	25,  // 85: csi.v1.NodeGetInfoResponse.accessible_topology:type_name -> csi.v1.Topology
-	22,  // 86: csi.v1.NodeExpandVolumeRequest.capacity_range:type_name -> csi.v1.CapacityRange
-	21,  // 87: csi.v1.NodeExpandVolumeRequest.volume_capability:type_name -> csi.v1.VolumeCapability
-	153, // 88: csi.v1.NodeExpandVolumeRequest.secrets:type_name -> csi.v1.NodeExpandVolumeRequest.SecretsEntry
-	87,  // 89: csi.v1.GroupControllerGetCapabilitiesResponse.capabilities:type_name -> csi.v1.GroupControllerServiceCapability
-	154, // 90: csi.v1.GroupControllerServiceCapability.rpc:type_name -> csi.v1.GroupControllerServiceCapability.RPC
-	155, // 91: csi.v1.CreateVolumeGroupSnapshotRequest.secrets:type_name -> csi.v1.CreateVolumeGroupSnapshotRequest.SecretsEntry
-	156, // 92: csi.v1.CreateVolumeGroupSnapshotRequest.parameters:type_name -> csi.v1.CreateVolumeGroupSnapshotRequest.ParametersEntry
-	90,  // 93: csi.v1.CreateVolumeGroupSnapshotResponse.group_snapshot:type_name -> csi.v1.VolumeGroupSnapshot
-	54,  // 94: csi.v1.VolumeGroupSnapshot.snapshots:type_name -> csi.v1.Snapshot
-	163, // 95: csi.v1.VolumeGroupSnapshot.creation_time:type_name -> google.protobuf.Timestamp
-	157, // 96: csi.v1.DeleteVolumeGroupSnapshotRequest.secrets:type_name -> csi.v1.DeleteVolumeGroupSnapshotRequest.SecretsEntry
-	158, // 97: csi.v1.GetVolumeGroupSnapshotRequest.secrets:type_name -> csi.v1.GetVolumeGroupSnapshotRequest.SecretsEntry
-	90,  // 98: csi.v1.GetVolumeGroupSnapshotResponse.group_snapshot:type_name -> csi.v1.VolumeGroupSnapshot
-	159, // 99: csi.v1.GetMetadataAllocatedRequest.secrets:type_name -> csi.v1.GetMetadataAllocatedRequest.SecretsEntry
-	2,   // 100: csi.v1.GetMetadataAllocatedResponse.block_metadata_type:type_name -> csi.v1.BlockMetadataType
-	95,  // 101: csi.v1.GetMetadataAllocatedResponse.block_metadata:type_name -> csi.v1.BlockMetadata
-	160, // 102: csi.v1.GetMetadataDeltaRequest.secrets:type_name -> csi.v1.GetMetadataDeltaRequest.SecretsEntry
-	2,   // 103: csi.v1.GetMetadataDeltaResponse.block_metadata_type:type_name -> csi.v1.BlockMetadataType
-	95,  // 104: csi.v1.GetMetadataDeltaResponse.block_metadata:type_name -> csi.v1.BlockMetadata
-	3,   // 105: csi.v1.PluginCapability.Service.type:type_name -> csi.v1.PluginCapability.Service.Type
-	4,   // 106: csi.v1.PluginCapability.VolumeExpansion.type:type_name -> csi.v1.PluginCapability.VolumeExpansion.Type
-	5,   // 107: csi.v1.VolumeCapability.AccessMode.mode:type_name -> csi.v1.VolumeCapability.AccessMode.Mode
-	123, // 108: csi.v1.ValidateVolumeCapabilitiesResponse.Confirmed.volume_context:type_name -> csi.v1.ValidateVolumeCapabilitiesResponse.Confirmed.VolumeContextEntry
-	21,  // 109: csi.v1.ValidateVolumeCapabilitiesResponse.Confirmed.volume_capabilities:type_name -> csi.v1.VolumeCapability
-	124, // 110: csi.v1.ValidateVolumeCapabilitiesResponse.Confirmed.parameters:type_name -> csi.v1.ValidateVolumeCapabilitiesResponse.Confirmed.ParametersEntry
-	125, // 111: csi.v1.ValidateVolumeCapabilitiesResponse.Confirmed.mutable_parameters:type_name -> csi.v1.ValidateVolumeCapabilitiesResponse.Confirmed.MutableParametersEntry
-	23,  // 112: csi.v1.ListVolumesResponse.Entry.volume:type_name -> csi.v1.Volume
-	126, // 113: csi.v1.ListVolumesResponse.Entry.status:type_name -> csi.v1.ListVolumesResponse.VolumeStatus
-	0,   // 114: csi.v1.VolumeHealth.VolumeHealthEntry.status:type_name -> csi.v1.VolumeHealthErrorType
-	7,   // 115: csi.v1.ControllerServiceCapability.RPC.type:type_name -> csi.v1.ControllerServiceCapability.RPC.Type
-	54,  // 116: csi.v1.ListSnapshotsResponse.Entry.snapshot:type_name -> csi.v1.Snapshot
-	1,   // 117: csi.v1.NodeGetStorageHealthResponse.StorageBackendHealth.status:type_name -> csi.v1.StorageHealthErrorType
-	21,  // 118: csi.v1.NodeGetStorageHealthResponse.StorageBackendHealth.volume_capability:type_name -> csi.v1.VolumeCapability
-	9,   // 119: csi.v1.NodeServiceCapability.RPC.type:type_name -> csi.v1.NodeServiceCapability.RPC.Type
-	10,  // 120: csi.v1.GroupControllerServiceCapability.RPC.type:type_name -> csi.v1.GroupControllerServiceCapability.RPC.Type
-	164, // 121: csi.v1.alpha_enum:extendee -> google.protobuf.EnumOptions
-	165, // 122: csi.v1.alpha_enum_value:extendee -> google.protobuf.EnumValueOptions
-	166, // 123: csi.v1.csi_secret:extendee -> google.protobuf.FieldOptions
-	166, // 124: csi.v1.alpha_field:extendee -> google.protobuf.FieldOptions
-	167, // 125: csi.v1.alpha_message:extendee -> google.protobuf.MessageOptions
-	168, // 126: csi.v1.alpha_method:extendee -> google.protobuf.MethodOptions
-	169, // 127: csi.v1.alpha_service:extendee -> google.protobuf.ServiceOptions
-	11,  // 128: csi.v1.Identity.GetPluginInfo:input_type -> csi.v1.GetPluginInfoRequest
-	13,  // 129: csi.v1.Identity.GetPluginCapabilities:input_type -> csi.v1.GetPluginCapabilitiesRequest
-	16,  // 130: csi.v1.Identity.Probe:input_type -> csi.v1.ProbeRequest
-	18,  // 131: csi.v1.Controller.CreateVolume:input_type -> csi.v1.CreateVolumeRequest
-	26,  // 132: csi.v1.Controller.DeleteVolume:input_type -> csi.v1.DeleteVolumeRequest
-	28,  // 133: csi.v1.Controller.ControllerPublishVolume:input_type -> csi.v1.ControllerPublishVolumeRequest
-	30,  // 134: csi.v1.Controller.ControllerUnpublishVolume:input_type -> csi.v1.ControllerUnpublishVolumeRequest
-	32,  // 135: csi.v1.Controller.ValidateVolumeCapabilities:input_type -> csi.v1.ValidateVolumeCapabilitiesRequest
-	34,  // 136: csi.v1.Controller.ListVolumes:input_type -> csi.v1.ListVolumesRequest
-	36,  // 137: csi.v1.Controller.ControllerListVolumeHealth:input_type -> csi.v1.ControllerListVolumeHealthRequest
-	39,  // 138: csi.v1.Controller.ControllerGetVolumeHealth:input_type -> csi.v1.ControllerGetVolumeHealthRequest
-	47,  // 139: csi.v1.Controller.GetCapacity:input_type -> csi.v1.GetCapacityRequest
-	49,  // 140: csi.v1.Controller.ControllerGetCapabilities:input_type -> csi.v1.ControllerGetCapabilitiesRequest
-	52,  // 141: csi.v1.Controller.CreateSnapshot:input_type -> csi.v1.CreateSnapshotRequest
-	55,  // 142: csi.v1.Controller.DeleteSnapshot:input_type -> csi.v1.DeleteSnapshotRequest
-	57,  // 143: csi.v1.Controller.ListSnapshots:input_type -> csi.v1.ListSnapshotsRequest
-	59,  // 144: csi.v1.Controller.GetSnapshot:input_type -> csi.v1.GetSnapshotRequest
-	61,  // 145: csi.v1.Controller.ControllerExpandVolume:input_type -> csi.v1.ControllerExpandVolumeRequest
-	41,  // 146: csi.v1.Controller.ControllerGetVolume:input_type -> csi.v1.ControllerGetVolumeRequest
-	43,  // 147: csi.v1.Controller.ControllerModifyVolume:input_type -> csi.v1.ControllerModifyVolumeRequest
-	45,  // 148: csi.v1.Controller.ControllerGetNodeInfo:input_type -> csi.v1.ControllerGetNodeInfoRequest
-	85,  // 149: csi.v1.GroupController.GroupControllerGetCapabilities:input_type -> csi.v1.GroupControllerGetCapabilitiesRequest
-	88,  // 150: csi.v1.GroupController.CreateVolumeGroupSnapshot:input_type -> csi.v1.CreateVolumeGroupSnapshotRequest
-	91,  // 151: csi.v1.GroupController.DeleteVolumeGroupSnapshot:input_type -> csi.v1.DeleteVolumeGroupSnapshotRequest
-	93,  // 152: csi.v1.GroupController.GetVolumeGroupSnapshot:input_type -> csi.v1.GetVolumeGroupSnapshotRequest
-	96,  // 153: csi.v1.SnapshotMetadata.GetMetadataAllocated:input_type -> csi.v1.GetMetadataAllocatedRequest
-	98,  // 154: csi.v1.SnapshotMetadata.GetMetadataDelta:input_type -> csi.v1.GetMetadataDeltaRequest
-	63,  // 155: csi.v1.Node.NodeStageVolume:input_type -> csi.v1.NodeStageVolumeRequest
-	65,  // 156: csi.v1.Node.NodeUnstageVolume:input_type -> csi.v1.NodeUnstageVolumeRequest
-	67,  // 157: csi.v1.Node.NodePublishVolume:input_type -> csi.v1.NodePublishVolumeRequest
-	69,  // 158: csi.v1.Node.NodeUnpublishVolume:input_type -> csi.v1.NodeUnpublishVolumeRequest
-	71,  // 159: csi.v1.Node.NodeGetVolumeStats:input_type -> csi.v1.NodeGetVolumeStatsRequest
-	74,  // 160: csi.v1.Node.NodeGetVolumeHealth:input_type -> csi.v1.NodeGetVolumeHealthRequest
-	76,  // 161: csi.v1.Node.NodeGetStorageHealth:input_type -> csi.v1.NodeGetStorageHealthRequest
-	83,  // 162: csi.v1.Node.NodeExpandVolume:input_type -> csi.v1.NodeExpandVolumeRequest
-	78,  // 163: csi.v1.Node.NodeGetCapabilities:input_type -> csi.v1.NodeGetCapabilitiesRequest
-	81,  // 164: csi.v1.Node.NodeGetInfo:input_type -> csi.v1.NodeGetInfoRequest
-	12,  // 165: csi.v1.Identity.GetPluginInfo:output_type -> csi.v1.GetPluginInfoResponse
-	14,  // 166: csi.v1.Identity.GetPluginCapabilities:output_type -> csi.v1.GetPluginCapabilitiesResponse
-	17,  // 167: csi.v1.Identity.Probe:output_type -> csi.v1.ProbeResponse
-	20,  // 168: csi.v1.Controller.CreateVolume:output_type -> csi.v1.CreateVolumeResponse
-	27,  // 169: csi.v1.Controller.DeleteVolume:output_type -> csi.v1.DeleteVolumeResponse
-	29,  // 170: csi.v1.Controller.ControllerPublishVolume:output_type -> csi.v1.ControllerPublishVolumeResponse
-	31,  // 171: csi.v1.Controller.ControllerUnpublishVolume:output_type -> csi.v1.ControllerUnpublishVolumeResponse
-	33,  // 172: csi.v1.Controller.ValidateVolumeCapabilities:output_type -> csi.v1.ValidateVolumeCapabilitiesResponse
-	35,  // 173: csi.v1.Controller.ListVolumes:output_type -> csi.v1.ListVolumesResponse
-	37,  // 174: csi.v1.Controller.ControllerListVolumeHealth:output_type -> csi.v1.ControllerListVolumeHealthResponse
-	40,  // 175: csi.v1.Controller.ControllerGetVolumeHealth:output_type -> csi.v1.ControllerGetVolumeHealthResponse
-	48,  // 176: csi.v1.Controller.GetCapacity:output_type -> csi.v1.GetCapacityResponse
-	50,  // 177: csi.v1.Controller.ControllerGetCapabilities:output_type -> csi.v1.ControllerGetCapabilitiesResponse
-	53,  // 178: csi.v1.Controller.CreateSnapshot:output_type -> csi.v1.CreateSnapshotResponse
-	56,  // 179: csi.v1.Controller.DeleteSnapshot:output_type -> csi.v1.DeleteSnapshotResponse
-	58,  // 180: csi.v1.Controller.ListSnapshots:output_type -> csi.v1.ListSnapshotsResponse
-	60,  // 181: csi.v1.Controller.GetSnapshot:output_type -> csi.v1.GetSnapshotResponse
-	62,  // 182: csi.v1.Controller.ControllerExpandVolume:output_type -> csi.v1.ControllerExpandVolumeResponse
-	42,  // 183: csi.v1.Controller.ControllerGetVolume:output_type -> csi.v1.ControllerGetVolumeResponse
-	44,  // 184: csi.v1.Controller.ControllerModifyVolume:output_type -> csi.v1.ControllerModifyVolumeResponse
-	46,  // 185: csi.v1.Controller.ControllerGetNodeInfo:output_type -> csi.v1.ControllerGetNodeInfoResponse
-	86,  // 186: csi.v1.GroupController.GroupControllerGetCapabilities:output_type -> csi.v1.GroupControllerGetCapabilitiesResponse
-	89,  // 187: csi.v1.GroupController.CreateVolumeGroupSnapshot:output_type -> csi.v1.CreateVolumeGroupSnapshotResponse
-	92,  // 188: csi.v1.GroupController.DeleteVolumeGroupSnapshot:output_type -> csi.v1.DeleteVolumeGroupSnapshotResponse
-	94,  // 189: csi.v1.GroupController.GetVolumeGroupSnapshot:output_type -> csi.v1.GetVolumeGroupSnapshotResponse
-	97,  // 190: csi.v1.SnapshotMetadata.GetMetadataAllocated:output_type -> csi.v1.GetMetadataAllocatedResponse
-	99,  // 191: csi.v1.SnapshotMetadata.GetMetadataDelta:output_type -> csi.v1.GetMetadataDeltaResponse
-	64,  // 192: csi.v1.Node.NodeStageVolume:output_type -> csi.v1.NodeStageVolumeResponse
-	66,  // 193: csi.v1.Node.NodeUnstageVolume:output_type -> csi.v1.NodeUnstageVolumeResponse
-	68,  // 194: csi.v1.Node.NodePublishVolume:output_type -> csi.v1.NodePublishVolumeResponse
-	70,  // 195: csi.v1.Node.NodeUnpublishVolume:output_type -> csi.v1.NodeUnpublishVolumeResponse
-	72,  // 196: csi.v1.Node.NodeGetVolumeStats:output_type -> csi.v1.NodeGetVolumeStatsResponse
-	75,  // 197: csi.v1.Node.NodeGetVolumeHealth:output_type -> csi.v1.NodeGetVolumeHealthResponse
-	77,  // 198: csi.v1.Node.NodeGetStorageHealth:output_type -> csi.v1.NodeGetStorageHealthResponse
-	84,  // 199: csi.v1.Node.NodeExpandVolume:output_type -> csi.v1.NodeExpandVolumeResponse
-	79,  // 200: csi.v1.Node.NodeGetCapabilities:output_type -> csi.v1.NodeGetCapabilitiesResponse
-	82,  // 201: csi.v1.Node.NodeGetInfo:output_type -> csi.v1.NodeGetInfoResponse
-	165, // [165:202] is the sub-list for method output_type
-	128, // [128:165] is the sub-list for method input_type
-	128, // [128:128] is the sub-list for extension type_name
-	121, // [121:128] is the sub-list for extension extendee
-	0,   // [0:121] is the sub-list for field type_name
+	133, // 31: csi.v1.ValidateVolumeCapabilitiesRequest.volume_context:type_name -> csi.v1.ValidateVolumeCapabilitiesRequest.VolumeContextEntry
+	22,  // 32: csi.v1.ValidateVolumeCapabilitiesRequest.volume_capabilities:type_name -> csi.v1.VolumeCapability
+	134, // 33: csi.v1.ValidateVolumeCapabilitiesRequest.parameters:type_name -> csi.v1.ValidateVolumeCapabilitiesRequest.ParametersEntry
+	135, // 34: csi.v1.ValidateVolumeCapabilitiesRequest.secrets:type_name -> csi.v1.ValidateVolumeCapabilitiesRequest.SecretsEntry
+	136, // 35: csi.v1.ValidateVolumeCapabilitiesRequest.mutable_parameters:type_name -> csi.v1.ValidateVolumeCapabilitiesRequest.MutableParametersEntry
+	137, // 36: csi.v1.ValidateVolumeCapabilitiesResponse.confirmed:type_name -> csi.v1.ValidateVolumeCapabilitiesResponse.Confirmed
+	142, // 37: csi.v1.ListVolumesResponse.entries:type_name -> csi.v1.ListVolumesResponse.Entry
+	143, // 38: csi.v1.ControllerListVolumeHealthRequest.secrets:type_name -> csi.v1.ControllerListVolumeHealthRequest.SecretsEntry
+	39,  // 39: csi.v1.ControllerListVolumeHealthResponse.entries:type_name -> csi.v1.VolumeHealth
+	144, // 40: csi.v1.VolumeHealth.health_statuses:type_name -> csi.v1.VolumeHealth.VolumeHealthEntry
+	145, // 41: csi.v1.ControllerGetVolumeHealthRequest.secrets:type_name -> csi.v1.ControllerGetVolumeHealthRequest.SecretsEntry
+	39,  // 42: csi.v1.ControllerGetVolumeHealthResponse.volume_health:type_name -> csi.v1.VolumeHealth
+	24,  // 43: csi.v1.ControllerGetVolumeResponse.volume:type_name -> csi.v1.Volume
+	146, // 44: csi.v1.ControllerGetVolumeResponse.status:type_name -> csi.v1.ControllerGetVolumeResponse.VolumeStatus
+	147, // 45: csi.v1.ControllerModifyVolumeRequest.secrets:type_name -> csi.v1.ControllerModifyVolumeRequest.SecretsEntry
+	148, // 46: csi.v1.ControllerModifyVolumeRequest.mutable_parameters:type_name -> csi.v1.ControllerModifyVolumeRequest.MutableParametersEntry
+	26,  // 47: csi.v1.ControllerGetNodeInfoResponse.accessible_topology:type_name -> csi.v1.Topology
+	149, // 48: csi.v1.ControllerGetNodeInfoResponse.published_volumes:type_name -> csi.v1.ControllerGetNodeInfoResponse.PublishedVolume
+	22,  // 49: csi.v1.GetCapacityRequest.volume_capabilities:type_name -> csi.v1.VolumeCapability
+	150, // 50: csi.v1.GetCapacityRequest.parameters:type_name -> csi.v1.GetCapacityRequest.ParametersEntry
+	26,  // 51: csi.v1.GetCapacityRequest.accessible_topology:type_name -> csi.v1.Topology
+	189, // 52: csi.v1.GetCapacityResponse.maximum_volume_size:type_name -> google.protobuf.Int64Value
+	189, // 53: csi.v1.GetCapacityResponse.minimum_volume_size:type_name -> google.protobuf.Int64Value
+	52,  // 54: csi.v1.ControllerGetCapabilitiesResponse.capabilities:type_name -> csi.v1.ControllerServiceCapability
+	151, // 55: csi.v1.ControllerServiceCapability.rpc:type_name -> csi.v1.ControllerServiceCapability.RPC
+	152, // 56: csi.v1.CreateSnapshotRequest.secrets:type_name -> csi.v1.CreateSnapshotRequest.SecretsEntry
+	153, // 57: csi.v1.CreateSnapshotRequest.parameters:type_name -> csi.v1.CreateSnapshotRequest.ParametersEntry
+	25,  // 58: csi.v1.CreateSnapshotRequest.accessibility_requirements:type_name -> csi.v1.TopologyRequirement
+	55,  // 59: csi.v1.CreateSnapshotResponse.snapshot:type_name -> csi.v1.Snapshot
+	190, // 60: csi.v1.Snapshot.creation_time:type_name -> google.protobuf.Timestamp
+	26,  // 61: csi.v1.Snapshot.accessible_topology:type_name -> csi.v1.Topology
+	154, // 62: csi.v1.DeleteSnapshotRequest.secrets:type_name -> csi.v1.DeleteSnapshotRequest.SecretsEntry
+	155, // 63: csi.v1.ListSnapshotsRequest.secrets:type_name -> csi.v1.ListSnapshotsRequest.SecretsEntry
+	156, // 64: csi.v1.ListSnapshotsResponse.entries:type_name -> csi.v1.ListSnapshotsResponse.Entry
+	157, // 65: csi.v1.GetSnapshotRequest.secrets:type_name -> csi.v1.GetSnapshotRequest.SecretsEntry
+	55,  // 66: csi.v1.GetSnapshotResponse.snapshot:type_name -> csi.v1.Snapshot
+	23,  // 67: csi.v1.ControllerExpandVolumeRequest.capacity_range:type_name -> csi.v1.CapacityRange
+	158, // 68: csi.v1.ControllerExpandVolumeRequest.secrets:type_name -> csi.v1.ControllerExpandVolumeRequest.SecretsEntry
+	22,  // 69: csi.v1.ControllerExpandVolumeRequest.volume_capability:type_name -> csi.v1.VolumeCapability
+	159, // 70: csi.v1.EnableVolumeReplicationRequest.parameters:type_name -> csi.v1.EnableVolumeReplicationRequest.ParametersEntry
+	160, // 71: csi.v1.EnableVolumeReplicationRequest.secrets:type_name -> csi.v1.EnableVolumeReplicationRequest.SecretsEntry
+	161, // 72: csi.v1.DisableVolumeReplicationRequest.parameters:type_name -> csi.v1.DisableVolumeReplicationRequest.ParametersEntry
+	162, // 73: csi.v1.DisableVolumeReplicationRequest.secrets:type_name -> csi.v1.DisableVolumeReplicationRequest.SecretsEntry
+	163, // 74: csi.v1.PromoteVolumeRequest.parameters:type_name -> csi.v1.PromoteVolumeRequest.ParametersEntry
+	164, // 75: csi.v1.PromoteVolumeRequest.secrets:type_name -> csi.v1.PromoteVolumeRequest.SecretsEntry
+	165, // 76: csi.v1.DemoteVolumeRequest.parameters:type_name -> csi.v1.DemoteVolumeRequest.ParametersEntry
+	166, // 77: csi.v1.DemoteVolumeRequest.secrets:type_name -> csi.v1.DemoteVolumeRequest.SecretsEntry
+	167, // 78: csi.v1.ResyncVolumeRequest.parameters:type_name -> csi.v1.ResyncVolumeRequest.ParametersEntry
+	168, // 79: csi.v1.ResyncVolumeRequest.secrets:type_name -> csi.v1.ResyncVolumeRequest.SecretsEntry
+	169, // 80: csi.v1.GetVolumeReplicationInfoRequest.secrets:type_name -> csi.v1.GetVolumeReplicationInfoRequest.SecretsEntry
+	190, // 81: csi.v1.GetVolumeReplicationInfoResponse.last_sync_time:type_name -> google.protobuf.Timestamp
+	191, // 82: csi.v1.GetVolumeReplicationInfoResponse.last_sync_duration:type_name -> google.protobuf.Duration
+	8,   // 83: csi.v1.GetVolumeReplicationInfoResponse.status:type_name -> csi.v1.GetVolumeReplicationInfoResponse.ReplicationStatus
+	170, // 84: csi.v1.GetReplicationDestinationInfoRequest.secrets:type_name -> csi.v1.GetReplicationDestinationInfoRequest.SecretsEntry
+	171, // 85: csi.v1.NodeStageVolumeRequest.publish_context:type_name -> csi.v1.NodeStageVolumeRequest.PublishContextEntry
+	22,  // 86: csi.v1.NodeStageVolumeRequest.volume_capability:type_name -> csi.v1.VolumeCapability
+	172, // 87: csi.v1.NodeStageVolumeRequest.secrets:type_name -> csi.v1.NodeStageVolumeRequest.SecretsEntry
+	173, // 88: csi.v1.NodeStageVolumeRequest.volume_context:type_name -> csi.v1.NodeStageVolumeRequest.VolumeContextEntry
+	174, // 89: csi.v1.NodePublishVolumeRequest.publish_context:type_name -> csi.v1.NodePublishVolumeRequest.PublishContextEntry
+	22,  // 90: csi.v1.NodePublishVolumeRequest.volume_capability:type_name -> csi.v1.VolumeCapability
+	175, // 91: csi.v1.NodePublishVolumeRequest.secrets:type_name -> csi.v1.NodePublishVolumeRequest.SecretsEntry
+	176, // 92: csi.v1.NodePublishVolumeRequest.volume_context:type_name -> csi.v1.NodePublishVolumeRequest.VolumeContextEntry
+	88,  // 93: csi.v1.NodeGetVolumeStatsResponse.usage:type_name -> csi.v1.VolumeUsage
+	9,   // 94: csi.v1.VolumeUsage.unit:type_name -> csi.v1.VolumeUsage.Unit
+	39,  // 95: csi.v1.NodeGetVolumeHealthResponse.volume_health:type_name -> csi.v1.VolumeHealth
+	177, // 96: csi.v1.NodeGetStorageHealthRequest.secrets:type_name -> csi.v1.NodeGetStorageHealthRequest.SecretsEntry
+	178, // 97: csi.v1.NodeGetStorageHealthResponse.backend_health:type_name -> csi.v1.NodeGetStorageHealthResponse.StorageBackendHealth
+	95,  // 98: csi.v1.NodeGetCapabilitiesResponse.capabilities:type_name -> csi.v1.NodeServiceCapability
+	179, // 99: csi.v1.NodeServiceCapability.rpc:type_name -> csi.v1.NodeServiceCapability.RPC
+	26,  // 100: csi.v1.NodeGetInfoResponse.accessible_topology:type_name -> csi.v1.Topology
+	23,  // 101: csi.v1.NodeExpandVolumeRequest.capacity_range:type_name -> csi.v1.CapacityRange
+	22,  // 102: csi.v1.NodeExpandVolumeRequest.volume_capability:type_name -> csi.v1.VolumeCapability
+	180, // 103: csi.v1.NodeExpandVolumeRequest.secrets:type_name -> csi.v1.NodeExpandVolumeRequest.SecretsEntry
+	102, // 104: csi.v1.GroupControllerGetCapabilitiesResponse.capabilities:type_name -> csi.v1.GroupControllerServiceCapability
+	181, // 105: csi.v1.GroupControllerServiceCapability.rpc:type_name -> csi.v1.GroupControllerServiceCapability.RPC
+	182, // 106: csi.v1.CreateVolumeGroupSnapshotRequest.secrets:type_name -> csi.v1.CreateVolumeGroupSnapshotRequest.SecretsEntry
+	183, // 107: csi.v1.CreateVolumeGroupSnapshotRequest.parameters:type_name -> csi.v1.CreateVolumeGroupSnapshotRequest.ParametersEntry
+	105, // 108: csi.v1.CreateVolumeGroupSnapshotResponse.group_snapshot:type_name -> csi.v1.VolumeGroupSnapshot
+	55,  // 109: csi.v1.VolumeGroupSnapshot.snapshots:type_name -> csi.v1.Snapshot
+	190, // 110: csi.v1.VolumeGroupSnapshot.creation_time:type_name -> google.protobuf.Timestamp
+	184, // 111: csi.v1.DeleteVolumeGroupSnapshotRequest.secrets:type_name -> csi.v1.DeleteVolumeGroupSnapshotRequest.SecretsEntry
+	185, // 112: csi.v1.GetVolumeGroupSnapshotRequest.secrets:type_name -> csi.v1.GetVolumeGroupSnapshotRequest.SecretsEntry
+	105, // 113: csi.v1.GetVolumeGroupSnapshotResponse.group_snapshot:type_name -> csi.v1.VolumeGroupSnapshot
+	186, // 114: csi.v1.GetMetadataAllocatedRequest.secrets:type_name -> csi.v1.GetMetadataAllocatedRequest.SecretsEntry
+	2,   // 115: csi.v1.GetMetadataAllocatedResponse.block_metadata_type:type_name -> csi.v1.BlockMetadataType
+	110, // 116: csi.v1.GetMetadataAllocatedResponse.block_metadata:type_name -> csi.v1.BlockMetadata
+	187, // 117: csi.v1.GetMetadataDeltaRequest.secrets:type_name -> csi.v1.GetMetadataDeltaRequest.SecretsEntry
+	2,   // 118: csi.v1.GetMetadataDeltaResponse.block_metadata_type:type_name -> csi.v1.BlockMetadataType
+	110, // 119: csi.v1.GetMetadataDeltaResponse.block_metadata:type_name -> csi.v1.BlockMetadata
+	3,   // 120: csi.v1.PluginCapability.Service.type:type_name -> csi.v1.PluginCapability.Service.Type
+	4,   // 121: csi.v1.PluginCapability.VolumeExpansion.type:type_name -> csi.v1.PluginCapability.VolumeExpansion.Type
+	5,   // 122: csi.v1.VolumeCapability.AccessMode.mode:type_name -> csi.v1.VolumeCapability.AccessMode.Mode
+	138, // 123: csi.v1.ValidateVolumeCapabilitiesResponse.Confirmed.volume_context:type_name -> csi.v1.ValidateVolumeCapabilitiesResponse.Confirmed.VolumeContextEntry
+	22,  // 124: csi.v1.ValidateVolumeCapabilitiesResponse.Confirmed.volume_capabilities:type_name -> csi.v1.VolumeCapability
+	139, // 125: csi.v1.ValidateVolumeCapabilitiesResponse.Confirmed.parameters:type_name -> csi.v1.ValidateVolumeCapabilitiesResponse.Confirmed.ParametersEntry
+	140, // 126: csi.v1.ValidateVolumeCapabilitiesResponse.Confirmed.mutable_parameters:type_name -> csi.v1.ValidateVolumeCapabilitiesResponse.Confirmed.MutableParametersEntry
+	24,  // 127: csi.v1.ListVolumesResponse.Entry.volume:type_name -> csi.v1.Volume
+	141, // 128: csi.v1.ListVolumesResponse.Entry.status:type_name -> csi.v1.ListVolumesResponse.VolumeStatus
+	0,   // 129: csi.v1.VolumeHealth.VolumeHealthEntry.status:type_name -> csi.v1.VolumeHealthErrorType
+	7,   // 130: csi.v1.ControllerServiceCapability.RPC.type:type_name -> csi.v1.ControllerServiceCapability.RPC.Type
+	55,  // 131: csi.v1.ListSnapshotsResponse.Entry.snapshot:type_name -> csi.v1.Snapshot
+	1,   // 132: csi.v1.NodeGetStorageHealthResponse.StorageBackendHealth.status:type_name -> csi.v1.StorageHealthErrorType
+	22,  // 133: csi.v1.NodeGetStorageHealthResponse.StorageBackendHealth.volume_capability:type_name -> csi.v1.VolumeCapability
+	10,  // 134: csi.v1.NodeServiceCapability.RPC.type:type_name -> csi.v1.NodeServiceCapability.RPC.Type
+	11,  // 135: csi.v1.GroupControllerServiceCapability.RPC.type:type_name -> csi.v1.GroupControllerServiceCapability.RPC.Type
+	192, // 136: csi.v1.alpha_enum:extendee -> google.protobuf.EnumOptions
+	193, // 137: csi.v1.alpha_enum_value:extendee -> google.protobuf.EnumValueOptions
+	194, // 138: csi.v1.csi_secret:extendee -> google.protobuf.FieldOptions
+	194, // 139: csi.v1.alpha_field:extendee -> google.protobuf.FieldOptions
+	195, // 140: csi.v1.alpha_message:extendee -> google.protobuf.MessageOptions
+	196, // 141: csi.v1.alpha_method:extendee -> google.protobuf.MethodOptions
+	197, // 142: csi.v1.alpha_service:extendee -> google.protobuf.ServiceOptions
+	12,  // 143: csi.v1.Identity.GetPluginInfo:input_type -> csi.v1.GetPluginInfoRequest
+	14,  // 144: csi.v1.Identity.GetPluginCapabilities:input_type -> csi.v1.GetPluginCapabilitiesRequest
+	17,  // 145: csi.v1.Identity.Probe:input_type -> csi.v1.ProbeRequest
+	19,  // 146: csi.v1.Controller.CreateVolume:input_type -> csi.v1.CreateVolumeRequest
+	27,  // 147: csi.v1.Controller.DeleteVolume:input_type -> csi.v1.DeleteVolumeRequest
+	29,  // 148: csi.v1.Controller.ControllerPublishVolume:input_type -> csi.v1.ControllerPublishVolumeRequest
+	31,  // 149: csi.v1.Controller.ControllerUnpublishVolume:input_type -> csi.v1.ControllerUnpublishVolumeRequest
+	33,  // 150: csi.v1.Controller.ValidateVolumeCapabilities:input_type -> csi.v1.ValidateVolumeCapabilitiesRequest
+	35,  // 151: csi.v1.Controller.ListVolumes:input_type -> csi.v1.ListVolumesRequest
+	37,  // 152: csi.v1.Controller.ControllerListVolumeHealth:input_type -> csi.v1.ControllerListVolumeHealthRequest
+	40,  // 153: csi.v1.Controller.ControllerGetVolumeHealth:input_type -> csi.v1.ControllerGetVolumeHealthRequest
+	48,  // 154: csi.v1.Controller.GetCapacity:input_type -> csi.v1.GetCapacityRequest
+	50,  // 155: csi.v1.Controller.ControllerGetCapabilities:input_type -> csi.v1.ControllerGetCapabilitiesRequest
+	53,  // 156: csi.v1.Controller.CreateSnapshot:input_type -> csi.v1.CreateSnapshotRequest
+	56,  // 157: csi.v1.Controller.DeleteSnapshot:input_type -> csi.v1.DeleteSnapshotRequest
+	58,  // 158: csi.v1.Controller.ListSnapshots:input_type -> csi.v1.ListSnapshotsRequest
+	60,  // 159: csi.v1.Controller.GetSnapshot:input_type -> csi.v1.GetSnapshotRequest
+	62,  // 160: csi.v1.Controller.ControllerExpandVolume:input_type -> csi.v1.ControllerExpandVolumeRequest
+	42,  // 161: csi.v1.Controller.ControllerGetVolume:input_type -> csi.v1.ControllerGetVolumeRequest
+	44,  // 162: csi.v1.Controller.ControllerModifyVolume:input_type -> csi.v1.ControllerModifyVolumeRequest
+	46,  // 163: csi.v1.Controller.ControllerGetNodeInfo:input_type -> csi.v1.ControllerGetNodeInfoRequest
+	64,  // 164: csi.v1.Controller.EnableVolumeReplication:input_type -> csi.v1.EnableVolumeReplicationRequest
+	66,  // 165: csi.v1.Controller.DisableVolumeReplication:input_type -> csi.v1.DisableVolumeReplicationRequest
+	74,  // 166: csi.v1.Controller.GetVolumeReplicationInfo:input_type -> csi.v1.GetVolumeReplicationInfoRequest
+	76,  // 167: csi.v1.Controller.GetReplicationDestinationInfo:input_type -> csi.v1.GetReplicationDestinationInfoRequest
+	68,  // 168: csi.v1.Controller.PromoteVolume:input_type -> csi.v1.PromoteVolumeRequest
+	70,  // 169: csi.v1.Controller.DemoteVolume:input_type -> csi.v1.DemoteVolumeRequest
+	72,  // 170: csi.v1.Controller.ResyncVolume:input_type -> csi.v1.ResyncVolumeRequest
+	100, // 171: csi.v1.GroupController.GroupControllerGetCapabilities:input_type -> csi.v1.GroupControllerGetCapabilitiesRequest
+	103, // 172: csi.v1.GroupController.CreateVolumeGroupSnapshot:input_type -> csi.v1.CreateVolumeGroupSnapshotRequest
+	106, // 173: csi.v1.GroupController.DeleteVolumeGroupSnapshot:input_type -> csi.v1.DeleteVolumeGroupSnapshotRequest
+	108, // 174: csi.v1.GroupController.GetVolumeGroupSnapshot:input_type -> csi.v1.GetVolumeGroupSnapshotRequest
+	111, // 175: csi.v1.SnapshotMetadata.GetMetadataAllocated:input_type -> csi.v1.GetMetadataAllocatedRequest
+	113, // 176: csi.v1.SnapshotMetadata.GetMetadataDelta:input_type -> csi.v1.GetMetadataDeltaRequest
+	78,  // 177: csi.v1.Node.NodeStageVolume:input_type -> csi.v1.NodeStageVolumeRequest
+	80,  // 178: csi.v1.Node.NodeUnstageVolume:input_type -> csi.v1.NodeUnstageVolumeRequest
+	82,  // 179: csi.v1.Node.NodePublishVolume:input_type -> csi.v1.NodePublishVolumeRequest
+	84,  // 180: csi.v1.Node.NodeUnpublishVolume:input_type -> csi.v1.NodeUnpublishVolumeRequest
+	86,  // 181: csi.v1.Node.NodeGetVolumeStats:input_type -> csi.v1.NodeGetVolumeStatsRequest
+	89,  // 182: csi.v1.Node.NodeGetVolumeHealth:input_type -> csi.v1.NodeGetVolumeHealthRequest
+	91,  // 183: csi.v1.Node.NodeGetStorageHealth:input_type -> csi.v1.NodeGetStorageHealthRequest
+	98,  // 184: csi.v1.Node.NodeExpandVolume:input_type -> csi.v1.NodeExpandVolumeRequest
+	93,  // 185: csi.v1.Node.NodeGetCapabilities:input_type -> csi.v1.NodeGetCapabilitiesRequest
+	96,  // 186: csi.v1.Node.NodeGetInfo:input_type -> csi.v1.NodeGetInfoRequest
+	13,  // 187: csi.v1.Identity.GetPluginInfo:output_type -> csi.v1.GetPluginInfoResponse
+	15,  // 188: csi.v1.Identity.GetPluginCapabilities:output_type -> csi.v1.GetPluginCapabilitiesResponse
+	18,  // 189: csi.v1.Identity.Probe:output_type -> csi.v1.ProbeResponse
+	21,  // 190: csi.v1.Controller.CreateVolume:output_type -> csi.v1.CreateVolumeResponse
+	28,  // 191: csi.v1.Controller.DeleteVolume:output_type -> csi.v1.DeleteVolumeResponse
+	30,  // 192: csi.v1.Controller.ControllerPublishVolume:output_type -> csi.v1.ControllerPublishVolumeResponse
+	32,  // 193: csi.v1.Controller.ControllerUnpublishVolume:output_type -> csi.v1.ControllerUnpublishVolumeResponse
+	34,  // 194: csi.v1.Controller.ValidateVolumeCapabilities:output_type -> csi.v1.ValidateVolumeCapabilitiesResponse
+	36,  // 195: csi.v1.Controller.ListVolumes:output_type -> csi.v1.ListVolumesResponse
+	38,  // 196: csi.v1.Controller.ControllerListVolumeHealth:output_type -> csi.v1.ControllerListVolumeHealthResponse
+	41,  // 197: csi.v1.Controller.ControllerGetVolumeHealth:output_type -> csi.v1.ControllerGetVolumeHealthResponse
+	49,  // 198: csi.v1.Controller.GetCapacity:output_type -> csi.v1.GetCapacityResponse
+	51,  // 199: csi.v1.Controller.ControllerGetCapabilities:output_type -> csi.v1.ControllerGetCapabilitiesResponse
+	54,  // 200: csi.v1.Controller.CreateSnapshot:output_type -> csi.v1.CreateSnapshotResponse
+	57,  // 201: csi.v1.Controller.DeleteSnapshot:output_type -> csi.v1.DeleteSnapshotResponse
+	59,  // 202: csi.v1.Controller.ListSnapshots:output_type -> csi.v1.ListSnapshotsResponse
+	61,  // 203: csi.v1.Controller.GetSnapshot:output_type -> csi.v1.GetSnapshotResponse
+	63,  // 204: csi.v1.Controller.ControllerExpandVolume:output_type -> csi.v1.ControllerExpandVolumeResponse
+	43,  // 205: csi.v1.Controller.ControllerGetVolume:output_type -> csi.v1.ControllerGetVolumeResponse
+	45,  // 206: csi.v1.Controller.ControllerModifyVolume:output_type -> csi.v1.ControllerModifyVolumeResponse
+	47,  // 207: csi.v1.Controller.ControllerGetNodeInfo:output_type -> csi.v1.ControllerGetNodeInfoResponse
+	65,  // 208: csi.v1.Controller.EnableVolumeReplication:output_type -> csi.v1.EnableVolumeReplicationResponse
+	67,  // 209: csi.v1.Controller.DisableVolumeReplication:output_type -> csi.v1.DisableVolumeReplicationResponse
+	75,  // 210: csi.v1.Controller.GetVolumeReplicationInfo:output_type -> csi.v1.GetVolumeReplicationInfoResponse
+	77,  // 211: csi.v1.Controller.GetReplicationDestinationInfo:output_type -> csi.v1.GetReplicationDestinationInfoResponse
+	69,  // 212: csi.v1.Controller.PromoteVolume:output_type -> csi.v1.PromoteVolumeResponse
+	71,  // 213: csi.v1.Controller.DemoteVolume:output_type -> csi.v1.DemoteVolumeResponse
+	73,  // 214: csi.v1.Controller.ResyncVolume:output_type -> csi.v1.ResyncVolumeResponse
+	101, // 215: csi.v1.GroupController.GroupControllerGetCapabilities:output_type -> csi.v1.GroupControllerGetCapabilitiesResponse
+	104, // 216: csi.v1.GroupController.CreateVolumeGroupSnapshot:output_type -> csi.v1.CreateVolumeGroupSnapshotResponse
+	107, // 217: csi.v1.GroupController.DeleteVolumeGroupSnapshot:output_type -> csi.v1.DeleteVolumeGroupSnapshotResponse
+	109, // 218: csi.v1.GroupController.GetVolumeGroupSnapshot:output_type -> csi.v1.GetVolumeGroupSnapshotResponse
+	112, // 219: csi.v1.SnapshotMetadata.GetMetadataAllocated:output_type -> csi.v1.GetMetadataAllocatedResponse
+	114, // 220: csi.v1.SnapshotMetadata.GetMetadataDelta:output_type -> csi.v1.GetMetadataDeltaResponse
+	79,  // 221: csi.v1.Node.NodeStageVolume:output_type -> csi.v1.NodeStageVolumeResponse
+	81,  // 222: csi.v1.Node.NodeUnstageVolume:output_type -> csi.v1.NodeUnstageVolumeResponse
+	83,  // 223: csi.v1.Node.NodePublishVolume:output_type -> csi.v1.NodePublishVolumeResponse
+	85,  // 224: csi.v1.Node.NodeUnpublishVolume:output_type -> csi.v1.NodeUnpublishVolumeResponse
+	87,  // 225: csi.v1.Node.NodeGetVolumeStats:output_type -> csi.v1.NodeGetVolumeStatsResponse
+	90,  // 226: csi.v1.Node.NodeGetVolumeHealth:output_type -> csi.v1.NodeGetVolumeHealthResponse
+	92,  // 227: csi.v1.Node.NodeGetStorageHealth:output_type -> csi.v1.NodeGetStorageHealthResponse
+	99,  // 228: csi.v1.Node.NodeExpandVolume:output_type -> csi.v1.NodeExpandVolumeResponse
+	94,  // 229: csi.v1.Node.NodeGetCapabilities:output_type -> csi.v1.NodeGetCapabilitiesResponse
+	97,  // 230: csi.v1.Node.NodeGetInfo:output_type -> csi.v1.NodeGetInfoResponse
+	187, // [187:231] is the sub-list for method output_type
+	143, // [143:187] is the sub-list for method input_type
+	143, // [143:143] is the sub-list for extension type_name
+	136, // [136:143] is the sub-list for extension extendee
+	0,   // [0:136] is the sub-list for field type_name
 }
 
 func init() { file_csi_proto_init() }
@@ -9125,10 +10207,10 @@ func file_csi_proto_init() {
 	file_csi_proto_msgTypes[40].OneofWrappers = []any{
 		(*ControllerServiceCapability_Rpc)(nil),
 	}
-	file_csi_proto_msgTypes[69].OneofWrappers = []any{
+	file_csi_proto_msgTypes[83].OneofWrappers = []any{
 		(*NodeServiceCapability_Rpc)(nil),
 	}
-	file_csi_proto_msgTypes[76].OneofWrappers = []any{
+	file_csi_proto_msgTypes[90].OneofWrappers = []any{
 		(*GroupControllerServiceCapability_Rpc)(nil),
 	}
 	type x struct{}
@@ -9136,8 +10218,8 @@ func file_csi_proto_init() {
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_csi_proto_rawDesc), len(file_csi_proto_rawDesc)),
-			NumEnums:      11,
-			NumMessages:   150,
+			NumEnums:      12,
+			NumMessages:   176,
 			NumExtensions: 7,
 			NumServices:   5,
 		},
