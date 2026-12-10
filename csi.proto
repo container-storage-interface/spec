@@ -3,6 +3,7 @@ syntax = "proto3";
 package csi.v1;
 
 import "google/protobuf/descriptor.proto";
+import "google/protobuf/duration.proto";
 import "google/protobuf/timestamp.proto";
 import "google/protobuf/wrappers.proto";
 
@@ -123,6 +124,42 @@ service Controller {
 
   rpc ControllerGetNodeInfo (ControllerGetNodeInfoRequest)
     returns (ControllerGetNodeInfoResponse) {
+        option (alpha_method) = true;
+    }
+
+  rpc EnableVolumeReplication (EnableVolumeReplicationRequest)
+    returns (EnableVolumeReplicationResponse) {
+        option (alpha_method) = true;
+    }
+
+  rpc DisableVolumeReplication (DisableVolumeReplicationRequest)
+    returns (DisableVolumeReplicationResponse) {
+        option (alpha_method) = true;
+    }
+
+  rpc GetVolumeReplicationInfo (GetVolumeReplicationInfoRequest)
+    returns (GetVolumeReplicationInfoResponse) {
+        option (alpha_method) = true;
+    }
+
+  rpc GetReplicationDestinationInfo (
+        GetReplicationDestinationInfoRequest)
+    returns (GetReplicationDestinationInfoResponse) {
+        option (alpha_method) = true;
+    }
+
+  rpc PromoteVolume (PromoteVolumeRequest)
+    returns (PromoteVolumeResponse) {
+        option (alpha_method) = true;
+    }
+
+  rpc DemoteVolume (DemoteVolumeRequest)
+    returns (DemoteVolumeResponse) {
+        option (alpha_method) = true;
+    }
+
+  rpc ResyncVolume (ResyncVolumeRequest)
+    returns (ResyncVolumeResponse) {
         option (alpha_method) = true;
     }
 }
@@ -1466,6 +1503,27 @@ message ControllerServiceCapability {
       // such information more securely than the node plugin.
       // The SP MUST also support PUBLISH_UNPUBLISH_VOLUME.
       GET_NODE_INFO = 18 [(alpha_enum_value) = true];
+
+      // Indicates the SP supports the EnableVolumeReplication and
+      // DisableVolumeReplication RPCs.
+      ENABLE_DISABLE_VOLUME_REPLICATION = 19
+        [(alpha_enum_value) = true];
+
+      // Indicates the SP supports the
+      // GetReplicationDestinationInfo RPC.
+      // This enables COs to retrieve the destination volume identifier
+      // for an existing replication, for storage systems where the
+      // source and destination identifiers differ.
+      GET_REPLICATION_DESTINATION_INFO = 20 [(alpha_enum_value) = true];
+
+      // Indicates the SP supports the PromoteVolume, DemoteVolume,
+      // and ResyncVolume RPCs for volume replication failover
+      // operations.
+      PROMOTE_DEMOTE_RESYNC_VOLUME = 21 [(alpha_enum_value) = true];
+
+      // Indicates the SP supports the GetVolumeReplicationInfo RPC.
+      // This enables COs to query replication status for a volume.
+      GET_VOLUME_REPLICATION_INFO = 22 [(alpha_enum_value) = true];
     }
 
     Type type = 1;
@@ -1709,6 +1767,252 @@ message ControllerExpandVolumeResponse {
   // the CO MUST make NodeExpandVolume RPC call on the node. This field
   // is REQUIRED.
   bool node_expansion_required = 2;
+}
+// EnableVolumeReplicationRequest holds the required information
+// to enable replication on a volume.
+message EnableVolumeReplicationRequest {
+  option (alpha_message) = true;
+
+  // The ID of the volume for which replication should be enabled.
+  // This field is REQUIRED.
+  string volume_id = 1;
+
+  // Plugin specific parameters passed in as opaque key-value pairs.
+  // This field is OPTIONAL.
+  map<string, string> parameters = 2;
+
+  // Secrets required by the plugin to complete the request.
+  // This field is OPTIONAL.
+  map<string, string> secrets = 3 [(csi_secret) = true];
+
+  // The ID of the destination volume that the volume is replicated
+  // to. This field is only used when the destination volume was
+  // pre-created, and is ignored otherwise.
+  // This field is OPTIONAL.
+  string destination_volume_id = 4;
+}
+
+// EnableVolumeReplicationResponse holds the information to send when
+// replication is successfully enabled on a volume.
+message EnableVolumeReplicationResponse {
+  option (alpha_message) = true;
+
+  // Intentionally empty.
+}
+// DisableVolumeReplicationRequest holds the required information
+// to disable replication on a volume.
+message DisableVolumeReplicationRequest {
+  option (alpha_message) = true;
+
+  // The ID of the volume for which replication should be disabled.
+  // This field is REQUIRED.
+  string volume_id = 1;
+
+  // Plugin specific parameters passed in as opaque key-value pairs.
+  // This field is OPTIONAL.
+  map<string, string> parameters = 2;
+
+  // Secrets required by the plugin to complete the request.
+  // This field is OPTIONAL.
+  map<string, string> secrets = 3 [(csi_secret) = true];
+
+  // The ID of the destination volume that the volume is replicated
+  // to. This field is only used when the destination volume was
+  // pre-created, and is ignored otherwise.
+  // This field is OPTIONAL.
+  string destination_volume_id = 4;
+}
+
+// DisableVolumeReplicationResponse holds the information to send when
+// replication is successfully disabled on a volume.
+message DisableVolumeReplicationResponse {
+  option (alpha_message) = true;
+
+  // Intentionally empty.
+}
+// PromoteVolumeRequest holds the required information to promote
+// a volume as primary on the local cluster.
+message PromoteVolumeRequest {
+  option (alpha_message) = true;
+
+  // The ID of the volume to promote.
+  // This field is REQUIRED.
+  string volume_id = 1;
+
+  // Plugin specific parameters passed in as opaque key-value pairs.
+  // This field is OPTIONAL.
+  map<string, string> parameters = 2;
+
+  // Secrets required by the plugin to complete the request.
+  // This field is OPTIONAL.
+  map<string, string> secrets = 3 [(csi_secret) = true];
+
+  // This field is OPTIONAL.
+  // Default value is false. Set to true to force promotion.
+  bool force = 4;
+}
+
+// PromoteVolumeResponse holds the information to send when
+// a volume is successfully promoted.
+message PromoteVolumeResponse {
+  option (alpha_message) = true;
+
+  // Intentionally empty.
+}
+// DemoteVolumeRequest holds the required information to demote
+// a volume on the local cluster.
+message DemoteVolumeRequest {
+  option (alpha_message) = true;
+
+  // The ID of the volume to demote.
+  // This field is REQUIRED.
+  string volume_id = 1;
+
+  // Plugin specific parameters passed in as opaque key-value pairs.
+  // This field is OPTIONAL.
+  map<string, string> parameters = 2;
+
+  // Secrets required by the plugin to complete the request.
+  // This field is OPTIONAL.
+  map<string, string> secrets = 3 [(csi_secret) = true];
+
+  // This field is OPTIONAL.
+  // Default value is false. Set to true to force demotion.
+  bool force = 4;
+}
+
+// DemoteVolumeResponse holds the information to send when
+// a volume is successfully demoted.
+message DemoteVolumeResponse {
+  option (alpha_message) = true;
+
+  // Intentionally empty.
+}
+// ResyncVolumeRequest holds the required information to resync
+// a volume.
+message ResyncVolumeRequest {
+  option (alpha_message) = true;
+
+  // The ID of the volume to resync.
+  // This field is REQUIRED.
+  string volume_id = 1;
+
+  // Plugin specific parameters passed in as opaque key-value pairs.
+  // This field is OPTIONAL.
+  map<string, string> parameters = 2;
+
+  // Secrets required by the plugin to complete the request.
+  // This field is OPTIONAL.
+  map<string, string> secrets = 3 [(csi_secret) = true];
+
+  // The ID of the destination volume that the volume is replicated
+  // to. This field is only used when the destination volume was
+  // pre-created, and is ignored otherwise.
+  // This field is OPTIONAL.
+  string destination_volume_id = 4;
+
+  // This field is OPTIONAL.
+  // Default value is false. Set to true to force resync.
+  bool force = 5;
+}
+
+// ResyncVolumeResponse holds the information to send when
+// a volume is successfully resynced.
+message ResyncVolumeResponse {
+  option (alpha_message) = true;
+
+  // Indicates that the volume is ready to use.
+  // The default value is false.
+  // This field is REQUIRED.
+  bool ready = 1;
+}
+// GetVolumeReplicationInfoRequest holds the required information to get
+// the volume replication information.
+message GetVolumeReplicationInfoRequest {
+  option (alpha_message) = true;
+
+  // The ID of the volume for which replication information is
+  // requested.
+  // This field is REQUIRED.
+  string volume_id = 1;
+
+  // Secrets required by the plugin to complete the request.
+  // This field is OPTIONAL.
+  map<string, string> secrets = 2 [(csi_secret) = true];
+}
+
+// GetVolumeReplicationInfoResponse holds the volume replication
+// information.
+message GetVolumeReplicationInfoResponse {
+  option (alpha_message) = true;
+
+  // Holds the last sync time.
+  // This field is REQUIRED.
+  .google.protobuf.Timestamp last_sync_time = 1;
+
+  // Holds the last sync duration.
+  // last_sync_duration states the time taken to execute the last
+  // sync operation.
+  // This field is OPTIONAL.
+  .google.protobuf.Duration last_sync_duration = 2;
+
+  // Holds the last sync bytes.
+  // Represents number of bytes transferred with the last
+  // synchronization.
+  // This field is OPTIONAL.
+  // The value of this field MUST NOT be negative.
+  int64 last_sync_bytes = 3;
+
+  // Represents the type of replication status that can be returned
+  // by a Storage Provider.
+  enum ReplicationStatus {
+    // UNKNOWN indicates that the SP does not know the current
+    // replication status.
+    UNKNOWN = 0;
+    // HEALTHY indicates that the replication is working properly.
+    HEALTHY = 1;
+    // DEGRADED indicates that the replication has stopped working
+    // and it may require user intervention.
+    DEGRADED = 2;
+    // ERROR indicates that there is an error in replication
+    // and it may require user intervention.
+    ERROR = 3;
+  }
+
+  // Represents the current replication status as reported by
+  // the backend storage system.
+  // This field is REQUIRED.
+  ReplicationStatus status = 4;
+
+  // Contains a human-readable message that describes the current
+  // state of replication.
+  // This field is OPTIONAL.
+  string status_message = 5;
+}
+// GetReplicationDestinationInfoRequest holds the required
+// information to get the destination volume details for an
+// existing replication.
+message GetReplicationDestinationInfoRequest {
+  option (alpha_message) = true;
+
+  // The ID of the source volume for which destination details are
+  // requested.
+  // This field is REQUIRED.
+  string volume_id = 1;
+
+  // Secrets required by the plugin to complete the request.
+  // This field is OPTIONAL.
+  map<string, string> secrets = 2 [(csi_secret) = true];
+}
+
+// GetReplicationDestinationInfoResponse holds the destination volume
+// details for an existing replication.
+message GetReplicationDestinationInfoResponse {
+  option (alpha_message) = true;
+
+  // The destination volume ID on the remote/target cluster.
+  // This field is REQUIRED.
+  string volume_id = 1;
 }
 message NodeStageVolumeRequest {
   // The ID of the volume to publish. This field is REQUIRED.

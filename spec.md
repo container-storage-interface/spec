@@ -275,6 +275,7 @@ syntax = "proto3";
 package csi.v1;
 
 import "google/protobuf/descriptor.proto";
+import "google/protobuf/duration.proto";
 import "google/protobuf/timestamp.proto";
 import "google/protobuf/wrappers.proto";
 
@@ -323,11 +324,13 @@ extend google.protobuf.ServiceOptions {
 }
 ```
 
-There are three sets of RPCs:
+There are several sets of RPCs:
 
 * **Identity Service**: Both the Node Plugin and the Controller Plugin MUST implement this sets of RPCs.
 * **Controller Service**: The Controller Plugin MUST implement this sets of RPCs.
 * **Node Service**: The Node Plugin MUST implement this sets of RPCs.
+* **Group Controller Service**: The Controller Plugin MAY implement this sets of RPCs.
+* **Snapshot Metadata Service**: The Controller Plugin MAY implement this sets of RPCs.
 
 ```protobuf
 service Identity {
@@ -404,6 +407,42 @@ service Controller {
 
   rpc ControllerGetNodeInfo (ControllerGetNodeInfoRequest)
     returns (ControllerGetNodeInfoResponse) {
+        option (alpha_method) = true;
+    }
+
+  rpc EnableVolumeReplication (EnableVolumeReplicationRequest)
+    returns (EnableVolumeReplicationResponse) {
+        option (alpha_method) = true;
+    }
+
+  rpc DisableVolumeReplication (DisableVolumeReplicationRequest)
+    returns (DisableVolumeReplicationResponse) {
+        option (alpha_method) = true;
+    }
+
+  rpc GetVolumeReplicationInfo (GetVolumeReplicationInfoRequest)
+    returns (GetVolumeReplicationInfoResponse) {
+        option (alpha_method) = true;
+    }
+
+  rpc GetReplicationDestinationInfo (
+        GetReplicationDestinationInfoRequest)
+    returns (GetReplicationDestinationInfoResponse) {
+        option (alpha_method) = true;
+    }
+
+  rpc PromoteVolume (PromoteVolumeRequest)
+    returns (PromoteVolumeResponse) {
+        option (alpha_method) = true;
+    }
+
+  rpc DemoteVolume (DemoteVolumeRequest)
+    returns (DemoteVolumeResponse) {
+        option (alpha_method) = true;
+    }
+
+  rpc ResyncVolume (ResyncVolumeRequest)
+    returns (ResyncVolumeResponse) {
         option (alpha_method) = true;
     }
 }
@@ -2260,6 +2299,27 @@ message ControllerServiceCapability {
       // such information more securely than the node plugin.
       // The SP MUST also support PUBLISH_UNPUBLISH_VOLUME.
       GET_NODE_INFO = 18 [(alpha_enum_value) = true];
+
+      // Indicates the SP supports the EnableVolumeReplication and
+      // DisableVolumeReplication RPCs.
+      ENABLE_DISABLE_VOLUME_REPLICATION = 19
+        [(alpha_enum_value) = true];
+
+      // Indicates the SP supports the
+      // GetReplicationDestinationInfo RPC.
+      // This enables COs to retrieve the destination volume identifier
+      // for an existing replication, for storage systems where the
+      // source and destination identifiers differ.
+      GET_REPLICATION_DESTINATION_INFO = 20 [(alpha_enum_value) = true];
+
+      // Indicates the SP supports the PromoteVolume, DemoteVolume,
+      // and ResyncVolume RPCs for volume replication failover
+      // operations.
+      PROMOTE_DEMOTE_RESYNC_VOLUME = 21 [(alpha_enum_value) = true];
+
+      // Indicates the SP supports the GetVolumeReplicationInfo RPC.
+      // This enables COs to query replication status for a volume.
+      GET_VOLUME_REPLICATION_INFO = 22 [(alpha_enum_value) = true];
     }
 
     Type type = 1;
@@ -2699,6 +2759,421 @@ message ControllerExpandVolumeResponse {
 | Volume in use | 9 FAILED_PRECONDITION | Indicates that the volume corresponding to the specified `volume_id` could not be expanded because it is currently published on a node but the plugin does not have ONLINE expansion capability. | Caller SHOULD ensure that volume is not published and retry with exponential back off. |
 | Unsupported `capacity_range` | 11 OUT_OF_RANGE | Indicates that the capacity range is not allowed by the Plugin. More human-readable information MAY be provided in the gRPC `status.message` field. | Caller MUST fix the capacity range before retrying. |
 
+#### `EnableVolumeReplication`
+
+**ALPHA FEATURE**
+
+A Controller Plugin MUST implement this RPC call if it has `ENABLE_DISABLE_VOLUME_REPLICATION` controller capability.
+This RPC is called by the CO to enable replication on the volume identified by `volume_id`.
+This operation MUST be idempotent.
+If replication is already enabled for the volume and is compatible with the request, the Plugin MUST reply `0 OK`.
+If the operation fails, or the CO does not know whether it succeeded, it MAY call `EnableVolumeReplication` again.
+The optional `destination_volume_id` identifies the destination volume that the volume is replicated to; the CO sets it only when the destination volume was pre-created.
+
+```protobuf
+// EnableVolumeReplicationRequest holds the required information
+// to enable replication on a volume.
+message EnableVolumeReplicationRequest {
+  option (alpha_message) = true;
+
+  // The ID of the volume for which replication should be enabled.
+  // This field is REQUIRED.
+  string volume_id = 1;
+
+  // Plugin specific parameters passed in as opaque key-value pairs.
+  // This field is OPTIONAL.
+  map<string, string> parameters = 2;
+
+  // Secrets required by the plugin to complete the request.
+  // This field is OPTIONAL.
+  map<string, string> secrets = 3 [(csi_secret) = true];
+
+  // The ID of the destination volume that the volume is replicated
+  // to. This field is only used when the destination volume was
+  // pre-created, and is ignored otherwise.
+  // This field is OPTIONAL.
+  string destination_volume_id = 4;
+}
+
+// EnableVolumeReplicationResponse holds the information to send when
+// replication is successfully enabled on a volume.
+message EnableVolumeReplicationResponse {
+  option (alpha_message) = true;
+
+  // Intentionally empty.
+}
+```
+
+##### EnableVolumeReplication Errors
+
+If the Plugin is unable to complete the requested operation successfully, it MUST return a non-ok gRPC code in the gRPC status.
+If the conditions defined below are encountered, the Plugin MUST return the specified gRPC error code.
+The CO MUST implement the specified error recovery behavior when it encounters the gRPC error code.
+
+| Condition | gRPC Code | Description | Recovery Behavior |
+|-----------|-----------|-------------|-------------------|
+| Volume does not exist | 5 NOT_FOUND | Indicates that the specified volume does not exist. | Caller MUST verify that the `volume_id` is correct, the volume is accessible, and has not been deleted before retrying with exponential back off. |
+| Volume cannot be enabled for replication | 9 FAILED_PRECONDITION | Indicates that replication could not be enabled for the specified volume due to a failed precondition (for example the volume is not in a state that allows replication to be enabled). | Caller SHOULD ensure that the volume meets the requirements for enabling replication. |
+
+#### `DisableVolumeReplication`
+
+**ALPHA FEATURE**
+
+A Controller Plugin MUST implement this RPC call if it has `ENABLE_DISABLE_VOLUME_REPLICATION` controller capability.
+This RPC is called by the CO to disable replication on the volume identified by `volume_id`.
+This operation MUST be idempotent: disabling replication that is already disabled MUST reply `0 OK`.
+If the volume does not exist, the Plugin MUST return `NOT_FOUND`.
+The optional `destination_volume_id` identifies the destination volume that the volume is replicated to; the CO sets it only when the destination volume was pre-created.
+
+```protobuf
+// DisableVolumeReplicationRequest holds the required information
+// to disable replication on a volume.
+message DisableVolumeReplicationRequest {
+  option (alpha_message) = true;
+
+  // The ID of the volume for which replication should be disabled.
+  // This field is REQUIRED.
+  string volume_id = 1;
+
+  // Plugin specific parameters passed in as opaque key-value pairs.
+  // This field is OPTIONAL.
+  map<string, string> parameters = 2;
+
+  // Secrets required by the plugin to complete the request.
+  // This field is OPTIONAL.
+  map<string, string> secrets = 3 [(csi_secret) = true];
+
+  // The ID of the destination volume that the volume is replicated
+  // to. This field is only used when the destination volume was
+  // pre-created, and is ignored otherwise.
+  // This field is OPTIONAL.
+  string destination_volume_id = 4;
+}
+
+// DisableVolumeReplicationResponse holds the information to send when
+// replication is successfully disabled on a volume.
+message DisableVolumeReplicationResponse {
+  option (alpha_message) = true;
+
+  // Intentionally empty.
+}
+```
+
+##### DisableVolumeReplication Errors
+
+If the Plugin is unable to complete the requested operation successfully, it MUST return a non-ok gRPC code in the gRPC status.
+If the conditions defined below are encountered, the Plugin MUST return the specified gRPC error code.
+The CO MUST implement the specified error recovery behavior when it encounters the gRPC error code.
+
+| Condition | gRPC Code | Description | Recovery Behavior |
+|-----------|-----------|-------------|-------------------|
+| Volume does not exist | 5 NOT_FOUND | Indicates that the specified volume does not exist. | Caller MUST verify that the `volume_id` is correct, the volume is accessible, and has not been deleted before retrying with exponential back off. |
+
+#### `PromoteVolume`
+
+**ALPHA FEATURE**
+
+A Controller Plugin MUST implement this RPC call if it has `PROMOTE_DEMOTE_RESYNC_VOLUME` controller capability.
+This RPC is called by the CO to promote the volume identified by `volume_id` to the primary role on the local cluster, so that it can be used by a workload.
+This operation MUST be idempotent.
+If the volume is already primary and compatible with the request, the Plugin MUST reply `0 OK`.
+The optional `force` flag MAY be set to force promotion when the Plugin would otherwise reject it due to a failed precondition.
+
+```protobuf
+// PromoteVolumeRequest holds the required information to promote
+// a volume as primary on the local cluster.
+message PromoteVolumeRequest {
+  option (alpha_message) = true;
+
+  // The ID of the volume to promote.
+  // This field is REQUIRED.
+  string volume_id = 1;
+
+  // Plugin specific parameters passed in as opaque key-value pairs.
+  // This field is OPTIONAL.
+  map<string, string> parameters = 2;
+
+  // Secrets required by the plugin to complete the request.
+  // This field is OPTIONAL.
+  map<string, string> secrets = 3 [(csi_secret) = true];
+
+  // This field is OPTIONAL.
+  // Default value is false. Set to true to force promotion.
+  bool force = 4;
+}
+
+// PromoteVolumeResponse holds the information to send when
+// a volume is successfully promoted.
+message PromoteVolumeResponse {
+  option (alpha_message) = true;
+
+  // Intentionally empty.
+}
+```
+
+##### PromoteVolume Errors
+
+If the Plugin is unable to complete the requested operation successfully, it MUST return a non-ok gRPC code in the gRPC status.
+If the conditions defined below are encountered, the Plugin MUST return the specified gRPC error code.
+The CO MUST implement the specified error recovery behavior when it encounters the gRPC error code.
+
+| Condition | gRPC Code | Description | Recovery Behavior |
+|-----------|-----------|-------------|-------------------|
+| Volume does not exist | 5 NOT_FOUND | Indicates that the specified volume does not exist. | Caller MUST verify that the `volume_id` is correct, the volume is accessible, and has not been deleted before retrying with exponential back off. |
+| Volume is not replicated | 9 FAILED_PRECONDITION | Indicates that the volume could not be promoted due to a failed precondition (for example replication is not enabled, or the volume cannot be promoted without the force option). | Caller SHOULD ensure that replication is enabled on the volume. |
+
+#### `DemoteVolume`
+
+**ALPHA FEATURE**
+
+A Controller Plugin MUST implement this RPC call if it has `PROMOTE_DEMOTE_RESYNC_VOLUME` controller capability.
+This RPC is called by the CO to demote the volume identified by `volume_id` to the secondary role on the local cluster.
+This operation MUST be idempotent.
+If the volume is already secondary, the Plugin MUST reply `0 OK`.
+The optional `force` flag MAY be set to force demotion.
+
+```protobuf
+// DemoteVolumeRequest holds the required information to demote
+// a volume on the local cluster.
+message DemoteVolumeRequest {
+  option (alpha_message) = true;
+
+  // The ID of the volume to demote.
+  // This field is REQUIRED.
+  string volume_id = 1;
+
+  // Plugin specific parameters passed in as opaque key-value pairs.
+  // This field is OPTIONAL.
+  map<string, string> parameters = 2;
+
+  // Secrets required by the plugin to complete the request.
+  // This field is OPTIONAL.
+  map<string, string> secrets = 3 [(csi_secret) = true];
+
+  // This field is OPTIONAL.
+  // Default value is false. Set to true to force demotion.
+  bool force = 4;
+}
+
+// DemoteVolumeResponse holds the information to send when
+// a volume is successfully demoted.
+message DemoteVolumeResponse {
+  option (alpha_message) = true;
+
+  // Intentionally empty.
+}
+```
+
+##### DemoteVolume Errors
+
+If the Plugin is unable to complete the requested operation successfully, it MUST return a non-ok gRPC code in the gRPC status.
+If the conditions defined below are encountered, the Plugin MUST return the specified gRPC error code.
+The CO MUST implement the specified error recovery behavior when it encounters the gRPC error code.
+
+| Condition | gRPC Code | Description | Recovery Behavior |
+|-----------|-----------|-------------|-------------------|
+| Volume does not exist | 5 NOT_FOUND | Indicates that the specified volume does not exist. | Caller MUST verify that the `volume_id` is correct, the volume is accessible, and has not been deleted before retrying with exponential back off. |
+| Volume is not replicated | 9 FAILED_PRECONDITION | Indicates that the volume could not be demoted due to a failed precondition (for example replication is not enabled). | Caller SHOULD ensure that replication is enabled on the volume. |
+
+#### `ResyncVolume`
+
+**ALPHA FEATURE**
+
+A Controller Plugin MUST implement this RPC call if it has `PROMOTE_DEMOTE_RESYNC_VOLUME` controller capability.
+This RPC is called by the CO to resynchronize the volume identified by `volume_id` with its peer after a failover, so that it is consistent and can be used again.
+This operation MUST be idempotent.
+The `ready` field in the response indicates whether the volume is consistent and ready to use; while `ready` is `false` the CO SHOULD reissue `ResyncVolume` until it becomes `true`.
+The optional `force` flag MAY be set.
+The optional `destination_volume_id` identifies the destination volume that the volume is replicated to; the CO sets it only when the destination volume was pre-created.
+
+```protobuf
+// ResyncVolumeRequest holds the required information to resync
+// a volume.
+message ResyncVolumeRequest {
+  option (alpha_message) = true;
+
+  // The ID of the volume to resync.
+  // This field is REQUIRED.
+  string volume_id = 1;
+
+  // Plugin specific parameters passed in as opaque key-value pairs.
+  // This field is OPTIONAL.
+  map<string, string> parameters = 2;
+
+  // Secrets required by the plugin to complete the request.
+  // This field is OPTIONAL.
+  map<string, string> secrets = 3 [(csi_secret) = true];
+
+  // The ID of the destination volume that the volume is replicated
+  // to. This field is only used when the destination volume was
+  // pre-created, and is ignored otherwise.
+  // This field is OPTIONAL.
+  string destination_volume_id = 4;
+
+  // This field is OPTIONAL.
+  // Default value is false. Set to true to force resync.
+  bool force = 5;
+}
+
+// ResyncVolumeResponse holds the information to send when
+// a volume is successfully resynced.
+message ResyncVolumeResponse {
+  option (alpha_message) = true;
+
+  // Indicates that the volume is ready to use.
+  // The default value is false.
+  // This field is REQUIRED.
+  bool ready = 1;
+}
+```
+
+##### ResyncVolume Errors
+
+If the Plugin is unable to complete the requested operation successfully, it MUST return a non-ok gRPC code in the gRPC status.
+If the conditions defined below are encountered, the Plugin MUST return the specified gRPC error code.
+The CO MUST implement the specified error recovery behavior when it encounters the gRPC error code.
+
+| Condition | gRPC Code | Description | Recovery Behavior |
+|-----------|-----------|-------------|-------------------|
+| Volume does not exist | 5 NOT_FOUND | Indicates that the specified volume does not exist. | Caller MUST verify that the `volume_id` is correct, the volume is accessible, and has not been deleted before retrying with exponential back off. |
+| Volume is not replicated or not demoted | 9 FAILED_PRECONDITION | Indicates that the volume could not be resynced due to a failed precondition (for example replication is not enabled or the volume is not in the demoted state). | Caller SHOULD ensure that replication is enabled and the volume is demoted. |
+
+#### `GetVolumeReplicationInfo`
+
+**ALPHA FEATURE**
+
+A Controller Plugin MUST implement this RPC call if it has `GET_VOLUME_REPLICATION_INFO` controller capability.
+This RPC is called by the CO to retrieve replication information such as the last sync time, duration and bytes, and the current replication status for the volume identified by `volume_id`.
+This is a read-only operation.
+The response always carries `last_sync_time` and `status`, and MAY carry `last_sync_duration`, `last_sync_bytes`, and `status_message`.
+
+```protobuf
+// GetVolumeReplicationInfoRequest holds the required information to get
+// the volume replication information.
+message GetVolumeReplicationInfoRequest {
+  option (alpha_message) = true;
+
+  // The ID of the volume for which replication information is
+  // requested.
+  // This field is REQUIRED.
+  string volume_id = 1;
+
+  // Secrets required by the plugin to complete the request.
+  // This field is OPTIONAL.
+  map<string, string> secrets = 2 [(csi_secret) = true];
+}
+
+// GetVolumeReplicationInfoResponse holds the volume replication
+// information.
+message GetVolumeReplicationInfoResponse {
+  option (alpha_message) = true;
+
+  // Holds the last sync time.
+  // This field is REQUIRED.
+  .google.protobuf.Timestamp last_sync_time = 1;
+
+  // Holds the last sync duration.
+  // last_sync_duration states the time taken to execute the last
+  // sync operation.
+  // This field is OPTIONAL.
+  .google.protobuf.Duration last_sync_duration = 2;
+
+  // Holds the last sync bytes.
+  // Represents number of bytes transferred with the last
+  // synchronization.
+  // This field is OPTIONAL.
+  // The value of this field MUST NOT be negative.
+  int64 last_sync_bytes = 3;
+
+  // Represents the type of replication status that can be returned
+  // by a Storage Provider.
+  enum ReplicationStatus {
+    // UNKNOWN indicates that the SP does not know the current
+    // replication status.
+    UNKNOWN = 0;
+    // HEALTHY indicates that the replication is working properly.
+    HEALTHY = 1;
+    // DEGRADED indicates that the replication has stopped working
+    // and it may require user intervention.
+    DEGRADED = 2;
+    // ERROR indicates that there is an error in replication
+    // and it may require user intervention.
+    ERROR = 3;
+  }
+
+  // Represents the current replication status as reported by
+  // the backend storage system.
+  // This field is REQUIRED.
+  ReplicationStatus status = 4;
+
+  // Contains a human-readable message that describes the current
+  // state of replication.
+  // This field is OPTIONAL.
+  string status_message = 5;
+}
+```
+
+##### GetVolumeReplicationInfo Errors
+
+If the Plugin is unable to complete the requested operation successfully, it MUST return a non-ok gRPC code in the gRPC status.
+If the conditions defined below are encountered, the Plugin MUST return the specified gRPC error code.
+The CO MUST implement the specified error recovery behavior when it encounters the gRPC error code.
+
+| Condition | gRPC Code | Description | Recovery Behavior |
+|-----------|-----------|-------------|-------------------|
+| Volume does not exist or details not found | 5 NOT_FOUND | Indicates that the volume does not exist or its details are not available at the moment. | Caller MUST verify that the `volume_id` is correct and that the volume is accessible and has not been deleted before retrying with exponential back off. |
+| Volume is not replicated or not promoted | 9 FAILED_PRECONDITION | Indicates that the replication information could not be retrieved due to a failed precondition (for example replication is not enabled or the volume is not in the primary state). | Caller SHOULD ensure that replication is enabled on the volume and it is promoted. |
+
+#### `GetReplicationDestinationInfo`
+
+**ALPHA FEATURE**
+
+A Controller Plugin MUST implement this RPC call if it has `GET_REPLICATION_DESTINATION_INFO` controller capability.
+This RPC is called by the CO to obtain the destination volume details for an existing replication, for storage systems where the source and destination identifiers differ.
+This is a read-only operation.
+It returns the destination volume identifier on the remote/target cluster.
+If the destination details are not yet available (for example replication has not finished establishing), the Plugin MAY return `UNAVAILABLE` and the CO SHOULD retry with exponential back off.
+
+```protobuf
+// GetReplicationDestinationInfoRequest holds the required
+// information to get the destination volume details for an
+// existing replication.
+message GetReplicationDestinationInfoRequest {
+  option (alpha_message) = true;
+
+  // The ID of the source volume for which destination details are
+  // requested.
+  // This field is REQUIRED.
+  string volume_id = 1;
+
+  // Secrets required by the plugin to complete the request.
+  // This field is OPTIONAL.
+  map<string, string> secrets = 2 [(csi_secret) = true];
+}
+
+// GetReplicationDestinationInfoResponse holds the destination volume
+// details for an existing replication.
+message GetReplicationDestinationInfoResponse {
+  option (alpha_message) = true;
+
+  // The destination volume ID on the remote/target cluster.
+  // This field is REQUIRED.
+  string volume_id = 1;
+}
+```
+
+##### GetReplicationDestinationInfo Errors
+
+If the Plugin is unable to complete the requested operation successfully, it MUST return a non-ok gRPC code in the gRPC status.
+If the conditions defined below are encountered, the Plugin MUST return the specified gRPC error code.
+The CO MUST implement the specified error recovery behavior when it encounters the gRPC error code.
+
+| Condition | gRPC Code | Description | Recovery Behavior |
+|-----------|-----------|-------------|-------------------|
+| Volume does not exist | 5 NOT_FOUND | The specified volume does not exist. | Caller MUST verify that the `volume_id` is correct and accessible before retrying with exponential back off. |
+| Volume is not replicated | 9 FAILED_PRECONDITION | Destination information could not be retrieved because replication is not enabled. | Caller SHOULD ensure that replication is enabled on the volume. |
+| Destination info not yet available | 14 UNAVAILABLE | Destination details are not yet available. The SP needs time after replication is established. | Caller SHOULD retry with exponential back off. This is transient and resolves once replication is fully established. |
+
 #### RPC Interactions
 
 ##### `CreateVolume`, `DeleteVolume`, `ListVolumes`
@@ -2726,6 +3201,55 @@ It is NOT REQUIRED for a controller plugin to implement the `LIST_SNAPSHOTS` cap
 ListSnapshots SHALL return with current information regarding the snapshots on the storage system.
 When processing is complete, the `ready_to_use` parameter of the snapshot from ListSnapshots SHALL become `true`.
 The downside of calling ListSnapshots is that ListSnapshots will not return a gRPC error code if an error occurs during the processing. So calling CreateSnapshot repeatedly is the preferred way to check if the processing is complete.
+
+##### `EnableVolumeReplication`, `DisableVolumeReplication`, `GetVolumeReplicationInfo`, `GetReplicationDestinationInfo`
+
+These RPCs are alpha and are advertised through separate controller capabilities: `ENABLE_DISABLE_VOLUME_REPLICATION` for `EnableVolumeReplication` and `DisableVolumeReplication`, `GET_VOLUME_REPLICATION_INFO` for `GetVolumeReplicationInfo`, and `GET_REPLICATION_DESTINATION_INFO` for `GetReplicationDestinationInfo`.
+The CO SHOULD check the `ControllerGetCapabilities` response before calling any of them; a plugin is not required to implement an RPC for which it does not advertise the capability.
+
+A typical sequence for a volume `volume_id` is:
+
+1. The CO calls `EnableVolumeReplication` to start replicating the volume.
+2. If the plugin supports `GET_REPLICATION_DESTINATION_INFO`, the CO calls `GetReplicationDestinationInfo` to learn the volume ID of the replica on the remote cluster.
+   The destination details MAY not be available while replication is still being established; the plugin then returns `UNAVAILABLE` and the CO SHOULD retry with exponential back off.
+3. While replication is enabled, the CO MAY call `GetVolumeReplicationInfo` on the primary volume to monitor the last sync and the replication status.
+4. The CO calls `DisableVolumeReplication` to stop replicating the volume.
+
+`EnableVolumeReplication` and `DisableVolumeReplication` MUST be idempotent.
+If one of these calls times out or fails and the CO does not know whether the operation succeeded, the CO MAY call it again with the same arguments.
+
+The optional `destination_volume_id` field of `EnableVolumeReplication` and `DisableVolumeReplication` identifies the destination volume the volume is replicated to.
+The CO sets it only when that destination volume was pre-created; otherwise the CO leaves it empty.
+
+`GetVolumeReplicationInfo` is only valid on a promoted (primary) volume; otherwise the plugin returns `FAILED_PRECONDITION`.
+`GetVolumeReplicationInfo` and `GetReplicationDestinationInfo` are read-only and do not change the replication state.
+
+##### `PromoteVolume`, `DemoteVolume`, `ResyncVolume`
+
+These RPCs are alpha and are advertised through the `PROMOTE_DEMOTE_RESYNC_VOLUME` controller capability.
+The CO SHOULD check the `ControllerGetCapabilities` response before calling any of them.
+They operate on a volume for which replication has been enabled; otherwise the plugin returns `FAILED_PRECONDITION`.
+
+These RPCs are for replication methods in which one storage system acts as the replication source and another storage system acts as the replication destination.
+`PromoteVolume` makes the volume on the storage system it is called on the replication source (primary), so that it can be used by a workload.
+`DemoteVolume` makes the volume on the storage system it is called on a replication destination (secondary).
+`DemoteVolume` and `ResyncVolume` interactions switch the roles of the two storage systems: after the former destination has been promoted, the former source is demoted and resynchronized, and from then on it acts as the replication destination.
+
+A typical failover sequence for a replicated volume is:
+
+1. To move the workload, the CO calls `DemoteVolume` on the volume on the current replication source (if it is reachable) and `PromoteVolume` on the volume on the current replication destination.
+   The former destination becomes the replication source and the former source becomes the replication destination.
+   The optional `force` flag is intended for the case where the peer cannot be reached and the plugin would otherwise fail the call with `FAILED_PRECONDITION`.
+2. After a failover, the CO calls `ResyncVolume` on the demoted volume, which is now the replication destination.
+   While `ready` in the response is `false` the CO SHOULD reissue `ResyncVolume` until it becomes `true`.
+
+`PromoteVolume`, `DemoteVolume` and `ResyncVolume` MUST be idempotent.
+If one of these calls times out or fails and the CO does not know whether the operation succeeded, the CO MAY call it again with the same arguments.
+
+The optional `destination_volume_id` field of `ResyncVolume` identifies the destination volume the volume is replicated to.
+The CO sets it only when that destination volume was pre-created; otherwise the CO leaves it empty.
+
+`ResyncVolume` is only valid on a demoted volume; otherwise the plugin returns `FAILED_PRECONDITION`.
 
 ### Node Service RPC
 
