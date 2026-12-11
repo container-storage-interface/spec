@@ -14,9 +14,16 @@ GOPATH := $(word 1,$(subst :, ,$(GOPATH)))
 endif
 export GOPATH
 
-GOBIN := $(shell go env GOBIN)
-ifeq (,$(strip $(GOBIN)))
-GOBIN := $(GOPATH)/bin
+# The contents of the generated files depend on the Go release used to
+# build the protoc plugins: the plugins format their output with the
+# go/format package they were compiled against, and its comment
+# formatting differs between Go releases. Build the plugins with a
+# pinned toolchain, whatever Go release is installed, so that everyone
+# (and CI) generates identical files. When changing this version,
+# regenerate the bindings in the same change.
+# Only set GO_TOOLCHAIN_VER if it has an empty value.
+ifeq (,$(strip $(GO_TOOLCHAIN_VER)))
+GO_TOOLCHAIN_VER := go1.26.11
 endif
 
 
@@ -46,10 +53,17 @@ PROTOC_URL := https://github.com/protocolbuffers/protobuf/releases/download/v$(P
 PROTOC_TMP_DIR := .protoc
 PROTOC := $(PROTOC_TMP_DIR)/bin/protoc
 
-$(GOBIN)/protoc-gen-go: ../../go.mod
-	go install google.golang.org/protobuf/cmd/protoc-gen-go
-$(GOBIN)/protoc-gen-go-grpc:
-	go install google.golang.org/grpc/cmd/protoc-gen-go-grpc@v1.3.0
+# The plugins are installed next to protoc instead of into the user's
+# GOBIN, so that a plugin built by some other Go release is never
+# picked up, and the user's own copies are left alone.
+PLUGIN_BIN := $(abspath $(PROTOC_TMP_DIR)/bin)
+GO_INSTALL := GOBIN="$(PLUGIN_BIN)" GOTOOLCHAIN=$(GO_TOOLCHAIN_VER) \
+	go install
+
+$(PLUGIN_BIN)/protoc-gen-go: ../../go.mod Makefile
+	$(GO_INSTALL) google.golang.org/protobuf/cmd/protoc-gen-go
+$(PLUGIN_BIN)/protoc-gen-go-grpc: Makefile
+	$(GO_INSTALL) google.golang.org/grpc/cmd/protoc-gen-go-grpc@v1.3.0
 
 $(PROTOC):
 	-mkdir -p "$(PROTOC_TMP_DIR)" && \
@@ -58,15 +72,16 @@ $(PROTOC):
 	  chmod 0755 "$@"
 	stat "$@" > /dev/null 2>&1
 
-PROTOC_ALL := $(GOBIN)/protoc-gen-go $(GOBIN)/protoc-gen-go-grpc $(PROTOC)
+PROTOC_ALL := $(PLUGIN_BIN)/protoc-gen-go \
+	$(PLUGIN_BIN)/protoc-gen-go-grpc $(PROTOC)
 
 ########################################################################
 ##                              PATH                                  ##
 ########################################################################
 
-# Update PATH with GOBIN. This enables the protoc binary to discover
-# the protoc-gen-go binary
-export PATH := $(GOBIN):$(PATH)
+# Update PATH with PLUGIN_BIN. This enables the protoc binary to
+# discover the protoc-gen-go and protoc-gen-go-grpc binaries
+export PATH := $(PLUGIN_BIN):$(PATH)
 
 
 ########################################################################
