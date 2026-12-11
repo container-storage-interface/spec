@@ -394,9 +394,7 @@ service Controller {
     returns (ControllerExpandVolumeResponse) {}
 
   rpc ControllerGetVolume (ControllerGetVolumeRequest)
-    returns (ControllerGetVolumeResponse) {
-        option (alpha_method) = true;
-    }
+    returns (ControllerGetVolumeResponse) {}
 
   rpc ControllerModifyVolume (ControllerModifyVolumeRequest)
     returns (ControllerModifyVolumeResponse) {
@@ -1892,8 +1890,6 @@ recovery behavior when it encounters the gRPC error code.
 
 #### `ControllerGetVolume`
 
-**ALPHA FEATURE**
-
 This optional RPC MAY be called by the CO to fetch current information about a volume.
 
 A Controller Plugin MUST implement this `ControllerGetVolume` RPC call if it has `GET_VOLUME` capability.
@@ -1903,16 +1899,12 @@ If the volume does not exist any more, `ControllerGetVolume` should return gRPC 
 
 ```protobuf
 message ControllerGetVolumeRequest {
-  option (alpha_message) = true;
-
   // The ID of the volume to fetch current volume information for.
   // This field is REQUIRED.
   string volume_id = 1;
 }
 
 message ControllerGetVolumeResponse {
-  option (alpha_message) = true;
-
   message VolumeStatus{
     // A list of all the `node_id` of nodes that this volume is
     // controller published on.
@@ -2222,7 +2214,7 @@ message ControllerServiceCapability {
       // Indicates the SP supports the ControllerGetVolume RPC.
       // This enables COs to, for example, fetch per volume
       // information after a volume is provisioned.
-      GET_VOLUME = 12 [(alpha_enum_value) = true];
+      GET_VOLUME = 12;
 
       // Indicates the SP supports the SINGLE_NODE_SINGLE_WRITER and/or
       // SINGLE_NODE_MULTI_WRITER access modes.
