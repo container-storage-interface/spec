@@ -2312,14 +2312,26 @@ message ControllerServiceCapability {
       // source and destination identifiers differ.
       GET_REPLICATION_DESTINATION_INFO = 20 [(alpha_enum_value) = true];
 
-      // Indicates the SP supports the PromoteVolume, DemoteVolume,
-      // and ResyncVolume RPCs for volume replication failover
-      // operations.
-      PROMOTE_DEMOTE_RESYNC_VOLUME = 21 [(alpha_enum_value) = true];
+      // Indicates the SP supports the PromoteVolume and DemoteVolume
+      // RPCs for volume replication failover operations.
+      // This capability is optional: SPs whose replication does not
+      // distinguish between a primary and a secondary volume do not
+      // need to support these RPCs.
+      PROMOTE_DEMOTE_VOLUME = 21 [(alpha_enum_value) = true];
+
+      // Indicates the SP supports the ResyncVolume RPC, and that the
+      // CO needs to call it on the volume in the primary (promoted)
+      // role, that is on the primary cluster.
+      RESYNC_ON_PRIMARY = 22 [(alpha_enum_value) = true];
+
+      // Indicates the SP supports the ResyncVolume RPC, and that the
+      // CO needs to call it on the volume in the secondary (demoted)
+      // role, that is on the secondary cluster.
+      RESYNC_ON_SECONDARY = 23 [(alpha_enum_value) = true];
 
       // Indicates the SP supports the GetVolumeReplicationInfo RPC.
       // This enables COs to query replication status for a volume.
-      GET_VOLUME_REPLICATION_INFO = 22 [(alpha_enum_value) = true];
+      GET_VOLUME_REPLICATION_INFO = 24 [(alpha_enum_value) = true];
     }
 
     Type type = 1;
@@ -2873,7 +2885,7 @@ The CO MUST implement the specified error recovery behavior when it encounters t
 
 **ALPHA FEATURE**
 
-A Controller Plugin MUST implement this RPC call if it has `PROMOTE_DEMOTE_RESYNC_VOLUME` controller capability.
+A Controller Plugin MUST implement this RPC call if it has `PROMOTE_DEMOTE_VOLUME` controller capability.
 This RPC is called by the CO to promote the volume identified by `volume_id` to the primary role on the local cluster, so that it can be used by a workload.
 This operation MUST be idempotent.
 If the volume is already primary and compatible with the request, the Plugin MUST reply `0 OK`.
@@ -2926,7 +2938,7 @@ The CO MUST implement the specified error recovery behavior when it encounters t
 
 **ALPHA FEATURE**
 
-A Controller Plugin MUST implement this RPC call if it has `PROMOTE_DEMOTE_RESYNC_VOLUME` controller capability.
+A Controller Plugin MUST implement this RPC call if it has `PROMOTE_DEMOTE_VOLUME` controller capability.
 This RPC is called by the CO to demote the volume identified by `volume_id` to the secondary role on the local cluster.
 This operation MUST be idempotent.
 If the volume is already secondary, the Plugin MUST reply `0 OK`.
@@ -2979,8 +2991,9 @@ The CO MUST implement the specified error recovery behavior when it encounters t
 
 **ALPHA FEATURE**
 
-A Controller Plugin MUST implement this RPC call if it has `PROMOTE_DEMOTE_RESYNC_VOLUME` controller capability.
+A Controller Plugin MUST implement this RPC call if it has `RESYNC_ON_PRIMARY` or `RESYNC_ON_SECONDARY` controller capability.
 This RPC is called by the CO to resynchronize the volume identified by `volume_id` with its peer after a failover, so that it is consistent and can be used again.
+With `RESYNC_ON_PRIMARY` the CO calls it on the cluster where the volume is primary (promoted); with `RESYNC_ON_SECONDARY` the CO calls it on the cluster where the volume is secondary (demoted).
 This operation MUST be idempotent.
 The `ready` field in the response indicates whether the volume is consistent and ready to use; while `ready` is `false` the CO SHOULD reissue `ResyncVolume` until it becomes `true`.
 The optional `force` flag MAY be set.
@@ -3036,7 +3049,7 @@ The CO MUST implement the specified error recovery behavior when it encounters t
 | Condition | gRPC Code | Description | Recovery Behavior |
 |-----------|-----------|-------------|-------------------|
 | Volume does not exist | 5 NOT_FOUND | Indicates that the specified volume does not exist. | Caller MUST verify that the `volume_id` is correct, the volume is accessible, and has not been deleted before retrying with exponential back off. |
-| Volume is not replicated or not demoted | 9 FAILED_PRECONDITION | Indicates that the volume could not be resynced due to a failed precondition (for example replication is not enabled or the volume is not in the demoted state). | Caller SHOULD ensure that replication is enabled and the volume is demoted. |
+| Volume is not replicated or has the wrong role | 9 FAILED_PRECONDITION | Indicates that the volume could not be resynced due to a failed precondition (for example replication is not enabled, or the volume does not have the role required by the advertised capability: primary for `RESYNC_ON_PRIMARY`, secondary for `RESYNC_ON_SECONDARY`). | Caller SHOULD ensure that replication is enabled and that the call is made on the cluster that matches the advertised capability. |
 
 #### `GetVolumeReplicationInfo`
 
@@ -3226,8 +3239,11 @@ The CO sets it only when that destination volume was pre-created; otherwise the 
 
 ##### `PromoteVolume`, `DemoteVolume`, `ResyncVolume`
 
-These RPCs are alpha and are advertised through the `PROMOTE_DEMOTE_RESYNC_VOLUME` controller capability.
-The CO SHOULD check the `ControllerGetCapabilities` response before calling any of them.
+These RPCs are alpha.
+`PromoteVolume` and `DemoteVolume` are advertised through the `PROMOTE_DEMOTE_VOLUME` controller capability, and `ResyncVolume` through the `RESYNC_ON_PRIMARY` and/or `RESYNC_ON_SECONDARY` controller capabilities.
+Support for them is optional: a Plugin only needs to advertise a capability if its replication method requires the corresponding operation, and not all storage systems do.
+For example, a storage system whose replicated volumes do not have distinct primary and secondary roles has no need for `PromoteVolume` and `DemoteVolume`.
+The CO MUST check the `ControllerGetCapabilities` response before calling any of them, and MUST NOT call an RPC whose capability is not advertised.
 They operate on a volume for which replication has been enabled; otherwise the plugin returns `FAILED_PRECONDITION`.
 
 These RPCs are for replication methods in which one storage system acts as the replication source and another storage system acts as the replication destination.
@@ -3240,7 +3256,9 @@ A typical failover sequence for a replicated volume is:
 1. To move the workload, the CO calls `DemoteVolume` on the volume on the current replication source (if it is reachable) and `PromoteVolume` on the volume on the current replication destination.
    The former destination becomes the replication source and the former source becomes the replication destination.
    The optional `force` flag is intended for the case where the peer cannot be reached and the plugin would otherwise fail the call with `FAILED_PRECONDITION`.
-2. After a failover, the CO calls `ResyncVolume` on the demoted volume, which is now the replication destination.
+2. After a failover, the CO calls `ResyncVolume`.
+   Which cluster it must be called on depends on the advertised capability: with `RESYNC_ON_SECONDARY` the CO calls it on the demoted volume, which is now the replication destination; with `RESYNC_ON_PRIMARY` the CO calls it on the promoted volume, which is now the replication source.
+   If the Plugin advertises both capabilities, the CO MAY use either.
    While `ready` in the response is `false` the CO SHOULD reissue `ResyncVolume` until it becomes `true`.
 
 `PromoteVolume`, `DemoteVolume` and `ResyncVolume` MUST be idempotent.
@@ -3249,7 +3267,7 @@ If one of these calls times out or fails and the CO does not know whether the op
 The optional `destination_volume_id` field of `ResyncVolume` identifies the destination volume the volume is replicated to.
 The CO sets it only when that destination volume was pre-created; otherwise the CO leaves it empty.
 
-`ResyncVolume` is only valid on a demoted volume; otherwise the plugin returns `FAILED_PRECONDITION`.
+`ResyncVolume` is only valid on a volume that has the role required by the advertised capability; otherwise the plugin returns `FAILED_PRECONDITION`.
 
 ### Node Service RPC
 
