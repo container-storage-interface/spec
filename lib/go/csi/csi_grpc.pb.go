@@ -185,24 +185,31 @@ var Identity_ServiceDesc = grpc.ServiceDesc{
 }
 
 const (
-	Controller_CreateVolume_FullMethodName               = "/csi.v1.Controller/CreateVolume"
-	Controller_DeleteVolume_FullMethodName               = "/csi.v1.Controller/DeleteVolume"
-	Controller_ControllerPublishVolume_FullMethodName    = "/csi.v1.Controller/ControllerPublishVolume"
-	Controller_ControllerUnpublishVolume_FullMethodName  = "/csi.v1.Controller/ControllerUnpublishVolume"
-	Controller_ValidateVolumeCapabilities_FullMethodName = "/csi.v1.Controller/ValidateVolumeCapabilities"
-	Controller_ListVolumes_FullMethodName                = "/csi.v1.Controller/ListVolumes"
-	Controller_ControllerListVolumeHealth_FullMethodName = "/csi.v1.Controller/ControllerListVolumeHealth"
-	Controller_ControllerGetVolumeHealth_FullMethodName  = "/csi.v1.Controller/ControllerGetVolumeHealth"
-	Controller_GetCapacity_FullMethodName                = "/csi.v1.Controller/GetCapacity"
-	Controller_ControllerGetCapabilities_FullMethodName  = "/csi.v1.Controller/ControllerGetCapabilities"
-	Controller_CreateSnapshot_FullMethodName             = "/csi.v1.Controller/CreateSnapshot"
-	Controller_DeleteSnapshot_FullMethodName             = "/csi.v1.Controller/DeleteSnapshot"
-	Controller_ListSnapshots_FullMethodName              = "/csi.v1.Controller/ListSnapshots"
-	Controller_GetSnapshot_FullMethodName                = "/csi.v1.Controller/GetSnapshot"
-	Controller_ControllerExpandVolume_FullMethodName     = "/csi.v1.Controller/ControllerExpandVolume"
-	Controller_ControllerGetVolume_FullMethodName        = "/csi.v1.Controller/ControllerGetVolume"
-	Controller_ControllerModifyVolume_FullMethodName     = "/csi.v1.Controller/ControllerModifyVolume"
-	Controller_ControllerGetNodeInfo_FullMethodName      = "/csi.v1.Controller/ControllerGetNodeInfo"
+	Controller_CreateVolume_FullMethodName                  = "/csi.v1.Controller/CreateVolume"
+	Controller_DeleteVolume_FullMethodName                  = "/csi.v1.Controller/DeleteVolume"
+	Controller_ControllerPublishVolume_FullMethodName       = "/csi.v1.Controller/ControllerPublishVolume"
+	Controller_ControllerUnpublishVolume_FullMethodName     = "/csi.v1.Controller/ControllerUnpublishVolume"
+	Controller_ValidateVolumeCapabilities_FullMethodName    = "/csi.v1.Controller/ValidateVolumeCapabilities"
+	Controller_ListVolumes_FullMethodName                   = "/csi.v1.Controller/ListVolumes"
+	Controller_ControllerListVolumeHealth_FullMethodName    = "/csi.v1.Controller/ControllerListVolumeHealth"
+	Controller_ControllerGetVolumeHealth_FullMethodName     = "/csi.v1.Controller/ControllerGetVolumeHealth"
+	Controller_GetCapacity_FullMethodName                   = "/csi.v1.Controller/GetCapacity"
+	Controller_ControllerGetCapabilities_FullMethodName     = "/csi.v1.Controller/ControllerGetCapabilities"
+	Controller_CreateSnapshot_FullMethodName                = "/csi.v1.Controller/CreateSnapshot"
+	Controller_DeleteSnapshot_FullMethodName                = "/csi.v1.Controller/DeleteSnapshot"
+	Controller_ListSnapshots_FullMethodName                 = "/csi.v1.Controller/ListSnapshots"
+	Controller_GetSnapshot_FullMethodName                   = "/csi.v1.Controller/GetSnapshot"
+	Controller_ControllerExpandVolume_FullMethodName        = "/csi.v1.Controller/ControllerExpandVolume"
+	Controller_ControllerGetVolume_FullMethodName           = "/csi.v1.Controller/ControllerGetVolume"
+	Controller_ControllerModifyVolume_FullMethodName        = "/csi.v1.Controller/ControllerModifyVolume"
+	Controller_ControllerGetNodeInfo_FullMethodName         = "/csi.v1.Controller/ControllerGetNodeInfo"
+	Controller_EnableVolumeReplication_FullMethodName       = "/csi.v1.Controller/EnableVolumeReplication"
+	Controller_DisableVolumeReplication_FullMethodName      = "/csi.v1.Controller/DisableVolumeReplication"
+	Controller_GetVolumeReplicationInfo_FullMethodName      = "/csi.v1.Controller/GetVolumeReplicationInfo"
+	Controller_GetReplicationDestinationInfo_FullMethodName = "/csi.v1.Controller/GetReplicationDestinationInfo"
+	Controller_PromoteVolume_FullMethodName                 = "/csi.v1.Controller/PromoteVolume"
+	Controller_DemoteVolume_FullMethodName                  = "/csi.v1.Controller/DemoteVolume"
+	Controller_ResyncVolume_FullMethodName                  = "/csi.v1.Controller/ResyncVolume"
 )
 
 // ControllerClient is the client API for Controller service.
@@ -227,6 +234,13 @@ type ControllerClient interface {
 	ControllerGetVolume(ctx context.Context, in *ControllerGetVolumeRequest, opts ...grpc.CallOption) (*ControllerGetVolumeResponse, error)
 	ControllerModifyVolume(ctx context.Context, in *ControllerModifyVolumeRequest, opts ...grpc.CallOption) (*ControllerModifyVolumeResponse, error)
 	ControllerGetNodeInfo(ctx context.Context, in *ControllerGetNodeInfoRequest, opts ...grpc.CallOption) (*ControllerGetNodeInfoResponse, error)
+	EnableVolumeReplication(ctx context.Context, in *EnableVolumeReplicationRequest, opts ...grpc.CallOption) (*EnableVolumeReplicationResponse, error)
+	DisableVolumeReplication(ctx context.Context, in *DisableVolumeReplicationRequest, opts ...grpc.CallOption) (*DisableVolumeReplicationResponse, error)
+	GetVolumeReplicationInfo(ctx context.Context, in *GetVolumeReplicationInfoRequest, opts ...grpc.CallOption) (*GetVolumeReplicationInfoResponse, error)
+	GetReplicationDestinationInfo(ctx context.Context, in *GetReplicationDestinationInfoRequest, opts ...grpc.CallOption) (*GetReplicationDestinationInfoResponse, error)
+	PromoteVolume(ctx context.Context, in *PromoteVolumeRequest, opts ...grpc.CallOption) (*PromoteVolumeResponse, error)
+	DemoteVolume(ctx context.Context, in *DemoteVolumeRequest, opts ...grpc.CallOption) (*DemoteVolumeResponse, error)
+	ResyncVolume(ctx context.Context, in *ResyncVolumeRequest, opts ...grpc.CallOption) (*ResyncVolumeResponse, error)
 }
 
 type controllerClient struct {
@@ -399,6 +413,69 @@ func (c *controllerClient) ControllerGetNodeInfo(ctx context.Context, in *Contro
 	return out, nil
 }
 
+func (c *controllerClient) EnableVolumeReplication(ctx context.Context, in *EnableVolumeReplicationRequest, opts ...grpc.CallOption) (*EnableVolumeReplicationResponse, error) {
+	out := new(EnableVolumeReplicationResponse)
+	err := c.cc.Invoke(ctx, Controller_EnableVolumeReplication_FullMethodName, in, out, opts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *controllerClient) DisableVolumeReplication(ctx context.Context, in *DisableVolumeReplicationRequest, opts ...grpc.CallOption) (*DisableVolumeReplicationResponse, error) {
+	out := new(DisableVolumeReplicationResponse)
+	err := c.cc.Invoke(ctx, Controller_DisableVolumeReplication_FullMethodName, in, out, opts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *controllerClient) GetVolumeReplicationInfo(ctx context.Context, in *GetVolumeReplicationInfoRequest, opts ...grpc.CallOption) (*GetVolumeReplicationInfoResponse, error) {
+	out := new(GetVolumeReplicationInfoResponse)
+	err := c.cc.Invoke(ctx, Controller_GetVolumeReplicationInfo_FullMethodName, in, out, opts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *controllerClient) GetReplicationDestinationInfo(ctx context.Context, in *GetReplicationDestinationInfoRequest, opts ...grpc.CallOption) (*GetReplicationDestinationInfoResponse, error) {
+	out := new(GetReplicationDestinationInfoResponse)
+	err := c.cc.Invoke(ctx, Controller_GetReplicationDestinationInfo_FullMethodName, in, out, opts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *controllerClient) PromoteVolume(ctx context.Context, in *PromoteVolumeRequest, opts ...grpc.CallOption) (*PromoteVolumeResponse, error) {
+	out := new(PromoteVolumeResponse)
+	err := c.cc.Invoke(ctx, Controller_PromoteVolume_FullMethodName, in, out, opts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *controllerClient) DemoteVolume(ctx context.Context, in *DemoteVolumeRequest, opts ...grpc.CallOption) (*DemoteVolumeResponse, error) {
+	out := new(DemoteVolumeResponse)
+	err := c.cc.Invoke(ctx, Controller_DemoteVolume_FullMethodName, in, out, opts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *controllerClient) ResyncVolume(ctx context.Context, in *ResyncVolumeRequest, opts ...grpc.CallOption) (*ResyncVolumeResponse, error) {
+	out := new(ResyncVolumeResponse)
+	err := c.cc.Invoke(ctx, Controller_ResyncVolume_FullMethodName, in, out, opts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
 // ControllerServer is the server API for Controller service.
 // All implementations must embed UnimplementedControllerServer
 // for forward compatibility
@@ -421,6 +498,13 @@ type ControllerServer interface {
 	ControllerGetVolume(context.Context, *ControllerGetVolumeRequest) (*ControllerGetVolumeResponse, error)
 	ControllerModifyVolume(context.Context, *ControllerModifyVolumeRequest) (*ControllerModifyVolumeResponse, error)
 	ControllerGetNodeInfo(context.Context, *ControllerGetNodeInfoRequest) (*ControllerGetNodeInfoResponse, error)
+	EnableVolumeReplication(context.Context, *EnableVolumeReplicationRequest) (*EnableVolumeReplicationResponse, error)
+	DisableVolumeReplication(context.Context, *DisableVolumeReplicationRequest) (*DisableVolumeReplicationResponse, error)
+	GetVolumeReplicationInfo(context.Context, *GetVolumeReplicationInfoRequest) (*GetVolumeReplicationInfoResponse, error)
+	GetReplicationDestinationInfo(context.Context, *GetReplicationDestinationInfoRequest) (*GetReplicationDestinationInfoResponse, error)
+	PromoteVolume(context.Context, *PromoteVolumeRequest) (*PromoteVolumeResponse, error)
+	DemoteVolume(context.Context, *DemoteVolumeRequest) (*DemoteVolumeResponse, error)
+	ResyncVolume(context.Context, *ResyncVolumeRequest) (*ResyncVolumeResponse, error)
 	mustEmbedUnimplementedControllerServer()
 }
 
@@ -481,6 +565,27 @@ func (UnimplementedControllerServer) ControllerModifyVolume(context.Context, *Co
 }
 func (UnimplementedControllerServer) ControllerGetNodeInfo(context.Context, *ControllerGetNodeInfoRequest) (*ControllerGetNodeInfoResponse, error) {
 	return nil, status.Errorf(codes.Unimplemented, "method ControllerGetNodeInfo not implemented")
+}
+func (UnimplementedControllerServer) EnableVolumeReplication(context.Context, *EnableVolumeReplicationRequest) (*EnableVolumeReplicationResponse, error) {
+	return nil, status.Errorf(codes.Unimplemented, "method EnableVolumeReplication not implemented")
+}
+func (UnimplementedControllerServer) DisableVolumeReplication(context.Context, *DisableVolumeReplicationRequest) (*DisableVolumeReplicationResponse, error) {
+	return nil, status.Errorf(codes.Unimplemented, "method DisableVolumeReplication not implemented")
+}
+func (UnimplementedControllerServer) GetVolumeReplicationInfo(context.Context, *GetVolumeReplicationInfoRequest) (*GetVolumeReplicationInfoResponse, error) {
+	return nil, status.Errorf(codes.Unimplemented, "method GetVolumeReplicationInfo not implemented")
+}
+func (UnimplementedControllerServer) GetReplicationDestinationInfo(context.Context, *GetReplicationDestinationInfoRequest) (*GetReplicationDestinationInfoResponse, error) {
+	return nil, status.Errorf(codes.Unimplemented, "method GetReplicationDestinationInfo not implemented")
+}
+func (UnimplementedControllerServer) PromoteVolume(context.Context, *PromoteVolumeRequest) (*PromoteVolumeResponse, error) {
+	return nil, status.Errorf(codes.Unimplemented, "method PromoteVolume not implemented")
+}
+func (UnimplementedControllerServer) DemoteVolume(context.Context, *DemoteVolumeRequest) (*DemoteVolumeResponse, error) {
+	return nil, status.Errorf(codes.Unimplemented, "method DemoteVolume not implemented")
+}
+func (UnimplementedControllerServer) ResyncVolume(context.Context, *ResyncVolumeRequest) (*ResyncVolumeResponse, error) {
+	return nil, status.Errorf(codes.Unimplemented, "method ResyncVolume not implemented")
 }
 func (UnimplementedControllerServer) mustEmbedUnimplementedControllerServer() {}
 
@@ -819,6 +924,132 @@ func _Controller_ControllerGetNodeInfo_Handler(srv interface{}, ctx context.Cont
 	return interceptor(ctx, in, info, handler)
 }
 
+func _Controller_EnableVolumeReplication_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(EnableVolumeReplicationRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(ControllerServer).EnableVolumeReplication(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: Controller_EnableVolumeReplication_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(ControllerServer).EnableVolumeReplication(ctx, req.(*EnableVolumeReplicationRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _Controller_DisableVolumeReplication_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(DisableVolumeReplicationRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(ControllerServer).DisableVolumeReplication(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: Controller_DisableVolumeReplication_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(ControllerServer).DisableVolumeReplication(ctx, req.(*DisableVolumeReplicationRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _Controller_GetVolumeReplicationInfo_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(GetVolumeReplicationInfoRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(ControllerServer).GetVolumeReplicationInfo(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: Controller_GetVolumeReplicationInfo_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(ControllerServer).GetVolumeReplicationInfo(ctx, req.(*GetVolumeReplicationInfoRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _Controller_GetReplicationDestinationInfo_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(GetReplicationDestinationInfoRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(ControllerServer).GetReplicationDestinationInfo(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: Controller_GetReplicationDestinationInfo_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(ControllerServer).GetReplicationDestinationInfo(ctx, req.(*GetReplicationDestinationInfoRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _Controller_PromoteVolume_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(PromoteVolumeRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(ControllerServer).PromoteVolume(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: Controller_PromoteVolume_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(ControllerServer).PromoteVolume(ctx, req.(*PromoteVolumeRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _Controller_DemoteVolume_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(DemoteVolumeRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(ControllerServer).DemoteVolume(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: Controller_DemoteVolume_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(ControllerServer).DemoteVolume(ctx, req.(*DemoteVolumeRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _Controller_ResyncVolume_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(ResyncVolumeRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(ControllerServer).ResyncVolume(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: Controller_ResyncVolume_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(ControllerServer).ResyncVolume(ctx, req.(*ResyncVolumeRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
 // Controller_ServiceDesc is the grpc.ServiceDesc for Controller service.
 // It's only intended for direct use with grpc.RegisterService,
 // and not to be introspected or modified (even as a copy)
@@ -897,6 +1128,34 @@ var Controller_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "ControllerGetNodeInfo",
 			Handler:    _Controller_ControllerGetNodeInfo_Handler,
+		},
+		{
+			MethodName: "EnableVolumeReplication",
+			Handler:    _Controller_EnableVolumeReplication_Handler,
+		},
+		{
+			MethodName: "DisableVolumeReplication",
+			Handler:    _Controller_DisableVolumeReplication_Handler,
+		},
+		{
+			MethodName: "GetVolumeReplicationInfo",
+			Handler:    _Controller_GetVolumeReplicationInfo_Handler,
+		},
+		{
+			MethodName: "GetReplicationDestinationInfo",
+			Handler:    _Controller_GetReplicationDestinationInfo_Handler,
+		},
+		{
+			MethodName: "PromoteVolume",
+			Handler:    _Controller_PromoteVolume_Handler,
+		},
+		{
+			MethodName: "DemoteVolume",
+			Handler:    _Controller_DemoteVolume_Handler,
+		},
+		{
+			MethodName: "ResyncVolume",
+			Handler:    _Controller_ResyncVolume_Handler,
 		},
 	},
 	Streams:  []grpc.StreamDesc{},
