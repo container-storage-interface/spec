@@ -1883,8 +1883,7 @@ type TopologyRequirement struct {
 	//
 	// then the provisioned volume MUST be accessible from any combination
 	// of two unique topologies: e.g. "R1/Z2" and "R1/Z3", or "R1/Z2" and
-	//
-	//	"R1/Z4", or "R1/Z3" and "R1/Z4".
+	// "R1/Z4", or "R1/Z3" and "R1/Z4".
 	//
 	// If x>n, then the SP MUST make the provisioned volume available from
 	// all topologies from the list of requisite topologies and MAY choose
