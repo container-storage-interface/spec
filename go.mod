@@ -2,6 +2,8 @@ module github.com/container-storage-interface/spec
 
 go 1.25.0
 
+toolchain go1.27.5
+
 tool (
 	google.golang.org/grpc/cmd/protoc-gen-go-grpc
 	google.golang.org/protobuf/cmd/protoc-gen-go
